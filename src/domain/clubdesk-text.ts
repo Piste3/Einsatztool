@@ -35,7 +35,7 @@ export const BAUSTEINE: Record<string, string> = {
   '{abtreten_text}': 'Abtreten ganz, z. B. Samstag, 21.11.2026 23:00, Kunstmuseum Basel',
   '{zeit}': 'Datum und Zeit, z. B. Sa 21.11.2026, 12:30–23:00',
   '{ort}': 'Ort (Antreten)',
-  '{abtreten}': 'Ort Abtreten',
+  '{abtreten}': 'Ort Abtreten (leer = Ort Antreten)',
   '{tenue}': 'Tenue',
   '{hinweis}': 'Hinweis Aufgebot',
   '{mindestalter}': 'Mindestalter',
@@ -96,6 +96,8 @@ export async function bausteinwerte(db: Db, s: SchichtMitEinsatz, o: ClubdeskOpt
   );
   const offen = Number(s.zeit_offen) === 1;
   const elName = (e: (typeof el)[number]) => (e.person_id ? [e.rang, e.vorname, e.nachname].filter(Boolean).join(' ') : (e.name_text ?? ''));
+  // Abtreten leer = «wie Antreten»: Text und Termin zeigen dann den Ort von Antreten (Wunsch Yann 28.11.2026).
+  const abtretenOrt = s.abtreten_ort || s.ort || '';
   const langZeit = (iso: string) => `${wochentag(iso)}, ${datumChVonIso(iso)}${offen ? ', Zeit offen' : ` ${lokaleZeit(iso)}`}`;
   return {
     titel: terminTitel(s),
@@ -108,10 +110,10 @@ export async function bausteinwerte(db: Db, s: SchichtMitEinsatz, o: ClubdeskOpt
     ende_wochentag: wochentag(s.end_zeit),
     ende_datum: datumChVonIso(s.end_zeit),
     antreten_text: [langZeit(s.start_zeit), s.ort].filter(Boolean).join(', '),
-    abtreten_text: offen ? (s.abtreten_ort ?? '') : [langZeit(s.end_zeit), s.abtreten_ort].filter(Boolean).join(', '),
+    abtreten_text: offen ? abtretenOrt : [langZeit(s.end_zeit), abtretenOrt].filter(Boolean).join(', '),
     zeit: zeitText(s),
     ort: s.ort ?? '',
-    abtreten: s.abtreten_ort ?? '',
+    abtreten: abtretenOrt,
     tenue: s.tenue ?? '',
     hinweis: s.aufgebot_hinweis ?? '',
     mindestalter: s.min_alter !== null && s.min_alter !== undefined ? String(s.min_alter) : '',

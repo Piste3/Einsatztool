@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { neueDatenbank, einsatz, inTagen, person, rang, zeilen } from './hilfe.js';
 import { anmelden, starteApp } from './web-hilfe.js';
 import { schreibe } from '../src/db/db.js';
-import { clubdeskText, fuelleClubdeskVorlage } from '../src/domain/clubdesk-text.js';
+import { bausteinwerte, clubdeskText, fuelleClubdeskVorlage } from '../src/domain/clubdesk-text.js';
 import { CLUBDESK_TERMIN, STANDARD_CLUBDESK, ladeVorlage, speichereVorlage } from '../src/domain/vorlagen.js';
 import { erzeugeIcs } from '../src/domain/ics.js';
 import { ladeSchicht } from '../src/domain/schicht.js';
@@ -41,6 +41,13 @@ test('T38b Standardvorlage füllt die Angaben der Schicht aus, gespeicherte Vorl
     assert.doesNotMatch(std.html, /<(p|td)>/);
     assert.match(std.html, /<span class="text-rot" style="color:#e00000">definitiv<\/span>/);
     assert.match(std.html, /<h3 style="[^"]*">Basler Stadtlauf - Basler Stadtlauf<\/h3>/);
+
+    // Abtreten leer («wie Antreten»): Text und Termin zeigen den Ort von Antreten (Wunsch Yann 28.11.2026).
+    await schreibe(t.db, 'UPDATE schicht SET abtreten_ort = NULL WHERE id = ?', [s.schichtId]);
+    const wieAntreten = await clubdeskText(t.db, s.schichtId, O);
+    assert.match(wieAntreten.text, /\nAbtreten: \w+, \d\d\.\d\d\.\d{4} \d\d:\d\d, Marktplatz\n/);
+    assert.match(fuelleClubdeskVorlage('Ab {abtreten}', await bausteinwerte(t.db, await ladeSchicht(t.db, s.schichtId), O)), /^Ab Marktplatz$/);
+    await schreibe(t.db, 'UPDATE schicht SET abtreten_ort = ? WHERE id = ?', ['Barfi', s.schichtId]);
 
     // Einsatzleitung und eigene Vorlage.
     const wm = await rang(t.db, 'Wm', 5);
