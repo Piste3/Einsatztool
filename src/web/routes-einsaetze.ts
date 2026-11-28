@@ -704,7 +704,7 @@ ${seitenKopf({ pfad: [{ text: 'Einsätze', href: '/einsaetze' }, { text: e.name,
 ${seitenKopf({ pfad: [{ text: 'Einsätze', href: '/einsaetze' }, { text: e.name, href: `/einsaetze/${e.id}` }, { text: 'ICS-Export' }], titel: 'ICS-Export' })}
 <div class="meldung hinweis" data-code="W_ICS_DUPLIKAT">⚠ Diese Schichten wurden schon exportiert. Clubdesk erhält sonst doppelte Termine.
 <ul>${vermerke.map(({ s, v }) => html`<li>${s.name}: ${datumZeit(v.exportiert_am)}${v.benutzer ? ` durch ${v.benutzer}` : ''}</li>`)}</ul></div>
-<p class="knopfreihe"><a class="knopf" href="/einsaetze/${e.id}/ics?trotzdem=1">Trotzdem laden</a> <a class="knopf" href="/einsaetze/${e.id}">Abbrechen</a></p>`));
+<p class="knopfreihe"><a class="knopf" href="/einsaetze/${e.id}/ics?trotzdem=1" download>Trotzdem laden</a> <a class="knopf" href="/einsaetze/${e.id}">Abbrechen</a></p>`));
       return;
     }
     const liste = [];
@@ -746,11 +746,13 @@ function dokumenteMenue(einsatzId: number, schichten: { id: number; name: string
   const tageEindeutig = new Set(schichten.map(tag)).size === schichten.length;
   const kurz = (s: { name: string; start_zeit: string }) => (tageEindeutig ? tag(s) : s.name);
   const neuerTab = new Roh(' target="_blank" rel="noopener"');
+  // Dateien laden direkt herunter (download). So ruft das Skript die Adresse nicht im Hintergrund ab.
+  const datei = new Roh(' download');
   const eine = schichten.length === 1;
   const zeile = (titel: string, ganz: string | null, jeSchicht: ((id: number) => string) | null, tab: boolean) => html`<div class="dok-zeile">
     <span class="dok-name">${titel}</span>
-    <span class="dok-wahl">${ganz ? html`<a href="${ganz}"${tab ? neuerTab : ''}>${!jeSchicht ? (tab ? 'Öffnen' : 'Herunterladen') : 'Alle'}</a>` : ''}${
-      jeSchicht && !(eine && ganz) ? schichten.map((s) => html`<a href="${jeSchicht(s.id)}" title="${s.name}"${tab ? neuerTab : ''}>${eine ? (tab ? 'Öffnen' : 'Herunterladen') : kurz(s)}</a>`) : ''}</span>
+    <span class="dok-wahl">${ganz ? html`<a href="${ganz}"${tab ? neuerTab : datei}>${!jeSchicht ? (tab ? 'Öffnen' : 'Herunterladen') : 'Alle'}</a>` : ''}${
+      jeSchicht && !(eine && ganz) ? schichten.map((s) => html`<a href="${jeSchicht(s.id)}" title="${s.name}"${tab ? neuerTab : datei}>${eine ? (tab ? 'Öffnen' : 'Herunterladen') : kurz(s)}</a>`) : ''}</span>
   </div>`;
   return mehrMenue([
     html`<div class="dok-liste">

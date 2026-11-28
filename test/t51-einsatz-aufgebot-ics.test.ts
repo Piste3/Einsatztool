@@ -44,6 +44,11 @@ test('T51 Ganzer Einsatz: ein Brief je Person und Schicht, eine ICS-Datei mit ei
     const seite = await (await fetch(`${app.url}/einsaetze/${s.einsatzId}`, { headers: { cookie } })).text();
     assert.ok(seite.includes(`/einsaetze/${s.einsatzId}/aufgebot`));
     assert.ok(seite.includes(`/einsaetze/${s.einsatzId}/ics`));
+    // Dateien laden direkt herunter. Sonst ruft app.js die Adresse im Hintergrund ab und danach ein zweites Mal.
+    // Der zweite Abruf zeigte schon beim ersten Export die Warnung W_ICS_DUPLIKAT.
+    assert.ok(seite.includes(`href="/einsaetze/${s.einsatzId}/ics" download>`));
+    assert.match(seite, /href="\/schichten\/\d+\/ics"[^>]* download>/);
+    assert.ok(zweit.includes(`ics?trotzdem=1" download>`));
   } finally {
     await app.stopp();
     await t.ende();

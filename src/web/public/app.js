@@ -809,8 +809,24 @@
       .then(function (r) {
         if (nr !== navNr) return null;
         var art = r.headers.get('content-type') || '';
+        var anhang = r.headers.get('content-disposition') || '';
+        if (/^\s*attachment/i.test(anhang)) {
+          // Datei: Die Antwort ist schon da. Ein zweiter Abruf würde z. B. den ICS-Export doppelt vermerken.
+          return r.blob().then(function (b) {
+            var m = /filename="?([^";]+)"?/i.exec(anhang);
+            var u = URL.createObjectURL(b);
+            var a = document.createElement('a');
+            a.href = u;
+            a.download = m ? m[1] : 'datei';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+            fertig();
+          });
+        }
         if (art.indexOf('text/html') === -1 || r.headers.get('refresh')) {
-          // Datei oder Seite mit eigenem Neuladen: normal öffnen.
+          // Seite mit eigenem Neuladen: normal öffnen.
           fertig();
           location.assign(r.url || adresse);
           return null;
@@ -875,7 +891,7 @@
     var url;
     try { url = new URL(a.href, location.href); } catch (e) { return false; }
     if (url.origin !== location.origin) return false;
-    if (/\.(csv|ics|sql|png|pdf)$/i.test(url.pathname) || url.pathname.indexOf('/static/') === 0) return false;
+    if (/(\.(csv|ics|sql|png|pdf)|\/ics)$/i.test(url.pathname) || url.pathname.indexOf('/static/') === 0) return false;
     if (/^\/(login|logout|anmeldung)(\/|$)/.test(url.pathname)) return false;
     // Nur die Sprungmarke ändert sich: Das macht der Browser selbst.
     if (url.pathname === location.pathname && url.search === location.search && url.hash) return false;
