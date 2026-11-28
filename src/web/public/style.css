@@ -1115,11 +1115,13 @@ tr.ordnen-zeile.zieht { opacity: .45; }
 }
 
 /* Clubdesk-Text: Vorschau wie im Clubdesk-Editor. Farben über Klassen, weil die CSP keine Inline-Styles anzeigt. */
-.cd-vorschau { background: #fff; color: #222; font-family: Arial, Helvetica, sans-serif; font-size: 13px; line-height: 1.5; }
+.cd-vorschau { background: #fff; color: #222; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 1.5; }
 .cd-vorschau p { margin: 0; }
-.cd-vorschau h3 { font-size: 15px; margin: 0; }
+.cd-vorschau h3 { font-size: 12pt; margin: 0; }
 .cd-vorschau table { border-collapse: collapse; margin: 0; }
-.cd-vorschau td { border: 1px solid #222; padding: 6px 8px; vertical-align: middle; min-width: 8rem; }
+.cd-vorschau td { border: 1px solid #000; padding: 8px 5px; vertical-align: middle; }
+.cd-vorschau td:first-child { width: 135px; }
+.cd-vorschau td[colspan] { width: auto; }
 .cd-vorschau .text-rot { color: #e00000; }
 .cd-vorschau .text-blau { color: #0055cc; }
 .cd-vorschau .text-gruen { color: #008a00; }

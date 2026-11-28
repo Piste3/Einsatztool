@@ -66,12 +66,12 @@ export function icsZeit(iso: string): string {
 }
 
 /** termin: Titel und Text aus der Vorlage «Clubdesk-Termin». Ohne Angabe gilt Regel 17.1. */
-export function erzeugeIcs(s: TerminSchicht, jetzt = jetztIso(), termin?: { titel: string; text: string }): string {
+export function erzeugeIcs(s: TerminSchicht, jetzt = jetztIso(), termin?: { titel: string; text: string; html?: string }): string {
   return erzeugeIcsMehrere([{ schicht: s, termin }], jetzt);
 }
 
 /** Eine ICS-Datei mit einem Termin je Schicht (ganzer Einsatz, Wunsch Yann 26.11.2026). */
-export function erzeugeIcsMehrere(liste: { schicht: TerminSchicht; termin?: { titel: string; text: string } }[], jetzt = jetztIso()): string {
+export function erzeugeIcsMehrere(liste: { schicht: TerminSchicht; termin?: { titel: string; text: string; html?: string } }[], jetzt = jetztIso()): string {
   const zeilen = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Verkehrskadetten//Einsatzplaner//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   for (const { schicht: s, termin } of liste) {
     zeilen.push(
@@ -84,6 +84,8 @@ export function erzeugeIcsMehrere(liste: { schicht: TerminSchicht; termin?: { ti
     );
     if (s.ort) zeilen.push(`LOCATION:${maskiereIcs(s.ort)}`);
     zeilen.push(`DESCRIPTION:${maskiereIcs(termin ? termin.text : terminText(s))}`);
+    // Formatierte Beschreibung (Arial 10 pt, Tabelle) wie beim Kopieren. Programme ohne HTML nehmen DESCRIPTION.
+    if (termin?.html) zeilen.push(`X-ALT-DESC;FMTTYPE=text/html:${maskiereIcs(`<!DOCTYPE html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:10pt">${termin.html}</body></html>`)}`);
     zeilen.push('END:VEVENT');
   }
   zeilen.push('END:VCALENDAR');

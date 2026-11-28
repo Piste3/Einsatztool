@@ -32,11 +32,15 @@ test('T38b Standardvorlage füllt die Angaben der Schicht aus, gespeicherte Vorl
     assert.match(std.text, /\nAntreten: \w+, \d\d\.\d\d\.\d{4} \d\d:\d\d, Marktplatz\nAbtreten: \w+, \d\d\.\d\d\.\d{4} \d\d:\d\d, Barfi\nEinsatzleitung: EL:\nTenue: Ausgang\n/);
     assert.match(std.text, /Deine Teilnahme ist definitiv\. .*aufgebot@kkb\.ch/);
     assert.match(std.text, /\nEinsatzleitung: EL:\n/);
-    assert.match(std.html, /<td><strong>Einsatzleitung<\/strong><\/td><td>EL:<\/td>/);
+    assert.match(std.html, /<td style="[^"]*"><strong>Einsatzleitung<\/strong><\/td><td style="[^"]*">EL:<\/td>/);
     assert.doesNotMatch(std.text, /Mindestalter|\{|\*\*|\[rot\]/);
-    assert.match(std.html, /<table class="cd-tabelle" border="1"[^>]*><tbody><tr><td><strong>Antreten<\/strong><\/td><td>/);
+    assert.match(std.html, /<table class="cd-tabelle" border="1"[^>]*><tbody><tr><td style="[^"]*"><strong>Antreten<\/strong><\/td><td style="[^"]*">/);
+    // Wie das Clubdesk-Aufgebot: Arial 10 pt in Absätzen und Zellen, Linien, erste Spalte fest breit (Wunsch Yann 28.11.2026).
+    assert.match(std.html, /<td style="border:1px solid #000;padding:8px 5px;vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:10pt;width:135px"><strong>Antreten/);
+    assert.match(std.html, /^<p style="font-family:Arial,Helvetica,sans-serif;font-size:10pt"><strong>Anmerkung<\/strong>/);
+    assert.doesNotMatch(std.html, /<(p|td)>/);
     assert.match(std.html, /<span class="text-rot" style="color:#e00000">definitiv<\/span>/);
-    assert.match(std.html, /<h3>Basler Stadtlauf - Basler Stadtlauf<\/h3>/);
+    assert.match(std.html, /<h3 style="[^"]*">Basler Stadtlauf - Basler Stadtlauf<\/h3>/);
 
     // Einsatzleitung und eigene Vorlage.
     const wm = await rang(t.db, 'Wm', 5);
@@ -62,6 +66,10 @@ test('T38b Standardvorlage füllt die Angaben der Schicht aus, gespeicherte Vorl
     const ics = erzeugeIcs(await ladeSchicht(t.db, s.schichtId), undefined, eigen).replace(/\r\n /g, '');
     assert.match(ics, /SUMMARY:Basler Stadtlauf: /);
     assert.match(ics, /DESCRIPTION:Antreten \d\d:\d\d Marktplatz\\nLeitung: Wm Yann Wunderle/);
+    // HTML-Beschreibung mit Arial 10 pt und Tabelle (X-ALT-DESC), der reine Text bleibt in DESCRIPTION.
+    const icsStd = erzeugeIcs(await ladeSchicht(t.db, s.schichtId), undefined, std).replace(/\r\n /g, '');
+    assert.match(icsStd, /\r\nX-ALT-DESC;FMTTYPE=text\/html:<!DOCTYPE html><html><body style="font-family:Arial\\,Helvetica\\,sans-serif\\;font-size:10pt">.*<table class="cd-tabelle".*<\/body><\/html>\r\n/);
+    assert.match(icsStd, /\r\nDESCRIPTION:Anmerkung: /);
 
     // Zeit offen: kein Beginn, «Zeit offen» im Zeittext.
     await schreibe(t.db, 'UPDATE schicht SET zeit_offen = 1 WHERE id = ?', [s.schichtId]);
@@ -75,12 +83,14 @@ test('T38b Standardvorlage füllt die Angaben der Schicht aus, gespeicherte Vorl
 test('T38d Formatierung: fett, Farbe, Titel, Tabelle, neue Zeile in der Zelle. Text ist maskiert', () => {
   const v = '# Titel <x>\nDu bist **dabei** und [rot]definitiv[/rot] & [blau]froh[/blau].\nZweite Zeile\n\n| **A** | eins \\\\ zwei |\n| **B** | drei \\\\ |\n| nur |\n\nEnde [lila]x[/lila]';
   const h = alsHtml(v);
-  assert.match(h, /^<h3>Titel &lt;x&gt;<\/h3>\n<p>Du bist <strong>dabei<\/strong> und <span class="text-rot" style="color:#e00000">definitiv<\/span> &amp; <span class="text-blau"[^>]*>froh<\/span>\.<br>Zweite Zeile<\/p>/);
-  assert.match(h, /<tr><td><strong>A<\/strong><\/td><td>eins<br>zwei<\/td><\/tr><tr><td><strong>B<\/strong><\/td><td>drei<\/td><\/tr><tr><td colspan="2">nur<\/td><\/tr>/);
-  assert.match(h, /<p>Ende \[lila\]x\[\/lila\]<\/p>$/);
+  assert.match(h, /<span class="text-rot" style="color:#e00000">definitiv<\/span>/);
+  const ohneStil = h.replace(/ style="[^"]*"/g, '');
+  assert.match(ohneStil, /^<h3>Titel &lt;x&gt;<\/h3>\n<p>Du bist <strong>dabei<\/strong> und <span class="text-rot">definitiv<\/span> &amp; <span class="text-blau">froh<\/span>\.<br>Zweite Zeile<\/p>/);
+  assert.match(ohneStil, /<tr><td><strong>A<\/strong><\/td><td>eins<br>zwei<\/td><\/tr><tr><td><strong>B<\/strong><\/td><td>drei<\/td><\/tr><tr><td colspan="2">nur<\/td><\/tr>/);
+  assert.match(ohneStil, /<p>Ende \[lila\]x\[\/lila\]<\/p>$/);
   assert.equal(alsText(v), 'Titel <x>\nDu bist dabei und definitiv & froh.\nZweite Zeile\n\nA: eins, zwei\nB: drei\nnur\n\nEnde [lila]x[/lila]');
   // Eine Leerzeile wird ein leerer Absatz (Clubdesk zeigt Absätze ohne Abstand). Mehrere Leerzeilen zählen einmal.
-  assert.equal(alsHtml('A\n\n\nB\n\n'), '<p>A</p>\n<p>&nbsp;</p>\n<p>B</p>');
+  assert.equal(alsHtml('A\n\n\nB\n\n').replace(/ style="[^"]*"/g, ''), '<p>A</p>\n<p>&nbsp;</p>\n<p>B</p>');
   assert.equal(alsText('A\n\n\nB\n\n'), 'A\n\nB');
   // Ein Wert mit Zeilenumbruch bleibt in seiner Tabellenzelle.
   assert.equal(fuelleClubdeskVorlage('| S | {schichten} |', { schichten: 'Früh\nSpät' }), '| S | Früh \\\\ Spät |');

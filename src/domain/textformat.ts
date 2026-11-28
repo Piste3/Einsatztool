@@ -97,22 +97,31 @@ function bloecke(text: string): Block[] {
   return ergebnis;
 }
 
-/** HTML für den Clubdesk-Editor. Attribute statt CSS für Rahmen, damit die Tabelle überall Linien hat. */
+/** Schrift wie im Clubdesk-Aufgebot (Wunsch Yann 28.11.2026): Arial 10 pt. */
+export const SCHRIFT = 'font-family:Arial,Helvetica,sans-serif;font-size:10pt';
+const RAND = 'border:1px solid #000;padding:8px 5px;vertical-align:middle';
+
+/**
+ * HTML für den Clubdesk-Editor. Jedes Element trägt Schrift und Rahmen als style-Attribut.
+ * Grund: Der Editor übernimmt nur Angaben am Element. Attribute border und cellpadding gelten zusätzlich.
+ */
 export function alsHtml(text: string): string {
   return bloecke(text)
     .map((b) => {
-      if (b.art === 'leer') return '<p>&nbsp;</p>';
-      if (b.art === 'titel') return `<h3>${inlineHtml(b.text)}</h3>`;
-      if (b.art === 'absatz') return `<p>${b.zeilen.map(inlineHtml).join('<br>')}</p>`;
+      if (b.art === 'leer') return `<p style="${SCHRIFT}">&nbsp;</p>`;
+      if (b.art === 'titel') return `<h3 style="font-family:Arial,Helvetica,sans-serif;font-size:12pt">${inlineHtml(b.text)}</h3>`;
+      if (b.art === 'absatz') return `<p style="${SCHRIFT}">${b.zeilen.map(inlineHtml).join('<br>')}</p>`;
       const breite = Math.max(...b.zeilen.map((z) => z.length));
       const zeilen = b.zeilen.map((z) => {
         const zellenHtml = z.map((c, i) => {
           const span = i === z.length - 1 && z.length < breite ? ` colspan="${breite - z.length + 1}"` : '';
-          return `<td${span}>${inlineHtml(c)}</td>`;
+          // Erste Spalte (Bezeichnung) fest breit wie im Aufgebot. Die Spalte mit dem Wert wächst mit dem Text.
+          const weite = breite > 1 && !span ? (i === 0 ? ';width:135px' : '') : '';
+          return `<td${span} style="${RAND};${SCHRIFT}${weite}">${inlineHtml(c)}</td>`;
         });
         return `<tr>${zellenHtml.join('')}</tr>`;
       });
-      return `<table class="cd-tabelle" border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse"><tbody>${zeilen.join('')}</tbody></table>`;
+      return `<table class="cd-tabelle" border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;${SCHRIFT}"><tbody>${zeilen.join('')}</tbody></table>`;
     })
     .join('\n');
 }
