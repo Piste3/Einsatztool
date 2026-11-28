@@ -83,14 +83,12 @@ export function erzeugeIcsMehrere(liste: { schicht: TerminSchicht; termin?: { ti
       `SUMMARY:${maskiereIcs(termin?.titel || terminTitel(s))}`,
     );
     if (s.ort) zeilen.push(`LOCATION:${maskiereIcs(s.ort)}`);
-    // Clubdesk übernimmt beim Import nur DESCRIPTION (Rückmeldung Yann 28.11.2026). Darum steht das formatierte HTML
-    // (Arial 10 pt, Tabelle) direkt in DESCRIPTION. X-ALT-DESC trägt dasselbe HTML für Outlook. Ohne HTML gilt der reine Text.
+    // Clubdesk zeigt HTML in DESCRIPTION als rohen Text (Test Yann 28.11.2026). Darum bleibt DESCRIPTION reiner Text.
+    // X-ALT-DESC trägt das formatierte HTML (Arial 10 pt, Tabelle) für Programme, die es lesen (z. B. Outlook).
+    zeilen.push(`DESCRIPTION:${maskiereIcs(termin ? termin.text : terminText(s))}`);
     if (termin?.html) {
       const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:10pt">${termin.html.replace(/\n/g, '')}</div>`;
-      zeilen.push(`DESCRIPTION:${maskiereIcs(html)}`);
       zeilen.push(`X-ALT-DESC;FMTTYPE=text/html:${maskiereIcs(`<!DOCTYPE html><html><body>${html}</body></html>`)}`);
-    } else {
-      zeilen.push(`DESCRIPTION:${maskiereIcs(termin ? termin.text : terminText(s))}`);
     }
     zeilen.push('END:VEVENT');
   }
