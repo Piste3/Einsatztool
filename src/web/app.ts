@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { Db } from '../db/db.js';
 import { alle, schreibe } from '../db/db.js';
 import type { Konfiguration } from '../config.js';
+import { setzeAbgleichOptionen } from '../domain/clubdesk-text.js';
 import { Eingabefehler, NichtGefunden } from '../domain/eingabe.js';
 import type { Benutzer } from '../domain/stammdaten.js';
 import { zaehlerSeitenleiste } from '../domain/listen.js';
@@ -190,6 +191,8 @@ export function nurAdmin(req: Request, res: Response, next: NextFunction): void 
 
 export function erstelleApp(deps: Abhaengigkeiten): express.Express {
   const { db, konfig } = deps;
+  // Abgleich der Beschreibung mit Clubdesk: gleiche Angaben wie «Kopieren» (Wunsch Yann 28.11.2026).
+  setzeAbgleichOptionen({ baseUrl: konfig.baseUrl, aufgebotMail: konfig.mailFrom });
   if (!konfig.sessionSecret || konfig.sessionSecret.length < 32) {
     throw new Error('SESSION_SECRET fehlt oder ist kürzer als 32 Zeichen.');
   }

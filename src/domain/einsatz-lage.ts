@@ -75,7 +75,7 @@ export function einsatzLage(e: LageEingabe): Lage {
   // Clubdesk-Termin fehlt oder weicht ab (Wunsch Yann 28.11.2026). Ohne geladenen Feed kein Punkt.
   const clubdesk = e.clubdesk ? kommend.filter((s) => e.clubdesk!.has(s.id)) : [];
   if (clubdesk.length) {
-    punkte.push({ art: 'clubdesk', schichtId: clubdesk[0].id, anzahl: 0, text: mehrere ? `Clubdesk-Termin anpassen: ${namen(clubdesk)}.` : 'Clubdesk-Termin anpassen.', unter: 'Termin fehlt oder weicht ab.' });
+    punkte.push({ art: 'clubdesk', schichtId: clubdesk[0].id, anzahl: 0, text: mehrere ? `Clubdesk-Termin anpassen: ${namen(clubdesk)}.` : 'Clubdesk-Termin anpassen.', unter: 'Termin fehlt, oder Zeit, Titel oder Beschreibung weicht ab.' });
   }
 
   return { vorbei: e.schichten.length > 0 && e.schichten.every((s) => s.end_zeit <= e.jetzt), punkte, unbestaetigt };

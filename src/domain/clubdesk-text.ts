@@ -18,6 +18,19 @@ export interface ClubdeskOptionen {
   aufgebotMail: string;
   /** Angemeldeter Benutzer. Rang und Name kommen aus den Personen mit gleicher Mail oder gleichem Namen. */
   benutzer?: { name: string; email: string } | null;
+  /** Abgleich mit Clubdesk: Statt Rang und Name des Benutzers steht dieser Platzhalter (passt auf jeden Absender). */
+  absenderPlatzhalter?: string;
+}
+
+/** Angaben für den Abgleich der Beschreibung (Wunsch Yann 28.11.2026). Der Server setzt sie beim Start. */
+let abgleichOptionen: Pick<ClubdeskOptionen, 'baseUrl' | 'aufgebotMail'> = { baseUrl: '', aufgebotMail: '' };
+
+export function setzeAbgleichOptionen(o: Pick<ClubdeskOptionen, 'baseUrl' | 'aufgebotMail'>): void {
+  abgleichOptionen = o;
+}
+
+export function leseAbgleichOptionen(): Pick<ClubdeskOptionen, 'baseUrl' | 'aufgebotMail'> {
+  return abgleichOptionen;
 }
 
 /** Bausteine mit Erklärung für die Einstellungsseite. Die Reihenfolge ist die Reihenfolge der Liste. */
@@ -129,7 +142,7 @@ export async function bausteinwerte(db: Db, s: SchichtMitEinsatz, o: ClubdeskOpt
       .filter(Boolean)
       .join(', '),
     aufgebot_mail: o.aufgebotMail,
-    absender: await absender(db, o.benutzer),
+    absender: o.absenderPlatzhalter ?? (await absender(db, o.benutzer)),
     schichten: schichten.map((x) => `${x.name}: ${zeitText(x)}`).join('\n'),
     formular: `${o.baseUrl}/anmeldung`,
   };

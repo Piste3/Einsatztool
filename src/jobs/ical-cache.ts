@@ -10,11 +10,13 @@ export function leseFeed(text: string): FeedTermin[] {
   const termine: FeedTermin[] = [];
   for (const k of Object.values(daten)) {
     if (!k || (k as { type?: string }).type !== 'VEVENT') continue;
-    const e = k as unknown as { summary?: unknown; start?: Date; end?: Date };
-    const titel = typeof e.summary === 'string' ? e.summary : (e.summary as { val?: string } | undefined)?.val ?? '';
+    const e = k as unknown as { summary?: unknown; description?: unknown; start?: Date; end?: Date };
+    const text = (v: unknown) => (typeof v === 'string' ? v : (v as { val?: string } | undefined)?.val ?? '');
+    const titel = text(e.summary);
+    const beschreibung = text(e.description);
     if (!(e.start instanceof Date) || Number.isNaN(e.start.getTime())) continue;
     const ende = e.end instanceof Date && !Number.isNaN(e.end.getTime()) ? e.end : e.start;
-    termine.push({ titel, start: isoUtc(e.start), ende: isoUtc(ende) });
+    termine.push({ titel, start: isoUtc(e.start), ende: isoUtc(ende), ...(beschreibung ? { beschreibung } : {}) });
   }
   return termine;
 }

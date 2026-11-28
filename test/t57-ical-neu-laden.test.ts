@@ -5,7 +5,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { leseEnvDatei } from '../src/config.js';
-import { feedStand, leereFeed } from '../src/domain/ical-abgleich.js';
+import { feedStand, leereFeed, setzeFeed } from '../src/domain/ical-abgleich.js';
+import { clubdeskText, leseAbgleichOptionen } from '../src/domain/clubdesk-text.js';
 import { erstelleQuelle } from '../src/domain/konfiguration.js';
 import { feedAdresse } from '../src/jobs/ical-cache.js';
 import { einsatz, inTagen, neueDatenbank } from './hilfe.js';
@@ -80,6 +81,19 @@ test('T57b Feed jetzt laden: Anzahl oder Fehler, nur Admin', async () => {
     assert.equal(r2.status, 303);
     assert.equal(r2.headers.get('location'), `/einsaetze/${einsatzId}`);
     assert.equal(abrufe.length, vorher + 1);
+    // Beschreibung (Wunsch Yann 28.11.2026): gleich wie «Kopieren» = OK, sonst «Text anders».
+    const sid = Number(((await t.db.query('SELECT id FROM schicht WHERE einsatz_id = ?', [einsatzId])) as any)[0][0].id);
+    const s = (await t.db.query('SELECT start_zeit, end_zeit FROM schicht WHERE id = ?', [sid]) as any)[0][0];
+    const erwartet = await clubdeskText(t.db, sid, { ...leseAbgleichOptionen(), benutzer: { name: 'Test admin', email: 'x@web.kkb.ch' } });
+    setzeFeed([{ titel: 'Stadtlauf', start: s.start_zeit, ende: s.end_zeit, beschreibung: erwartet.text.replace(/\n/g, '  ') }], new Date().toISOString());
+    const gut = await hole(`/einsaetze/${einsatzId}`);
+    assert.match(gut, />✓ OK<\/summary>/);
+    assert.doesNotMatch(gut, /Clubdesk-Termin anpassen/);
+    setzeFeed([{ titel: 'Stadtlauf', start: s.start_zeit, ende: s.end_zeit, beschreibung: 'Alter Text' }], new Date().toISOString());
+    const alt = await hole(`/einsaetze/${einsatzId}`);
+    assert.match(alt, />Text anders<\/summary>[\s\S]*?Fehlt in der Beschreibung/);
+    assert.match(alt, /Clubdesk-Termin anpassen\./);
+
     // Ohne Feed: grau, kein Punkt in «Zu tun».
     leereFeed();
     const ohne = await hole(`/einsaetze/${einsatzId}`);

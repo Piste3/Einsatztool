@@ -1,7 +1,7 @@
 // T16: iCal-Abgleich mit Feed: gleicher Termin, andere Zeit, ohne Termin.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gleicheAb, type FeedTermin } from '../src/domain/ical-abgleich.js';
+import { ABSENDER_PLATZHALTER, gleicheAb, pruefeBeschreibung, type FeedTermin } from '../src/domain/ical-abgleich.js';
 import { leseFeed } from '../src/jobs/ical-cache.js';
 
 test('T16 Abgleich ergibt ok, zeit_abweicht und fehlt', () => {
@@ -41,4 +41,15 @@ test('T16 Titel «Einsatz» genügt, Termin über mehrere Tage, anderer Titel zu
   assert.equal(f.status, 'fehlt');
   assert.deepEqual(f.amTag?.map((x) => x.titel), ['Tattoo Parking']);
   assert.equal(gleicheAb('x', '2027-08-17T08:00:00Z', '2027-08-17T10:00:00Z', null).grund, 'kein_feed');
+});
+
+test('T16 Beschreibung: tolerant gegen Leerzeichen, HTML, Tabelle und Absender', () => {
+  const erwartet = `Anmerkung\nAntreten: Mo 15.02.2027, 13:00, Clarastrasse\nTenue: Uniform\nGruss\n${ABSENDER_PLATZHALTER}`;
+  const clubdesk = '<p>Anmerkung</p><table><tr><td>Antreten</td><td>Mo 15.02.2027,&nbsp;13:00, Clarastrasse</td></tr><tr><td>Tenue</td><td>Uniform</td></tr></table><p>Gruss<br>Wm Hans Muster</p>';
+  assert.equal(pruefeBeschreibung(erwartet, clubdesk), null);
+  assert.deepEqual(pruefeBeschreibung(erwartet, clubdesk.replace('Uniform', 'Zivil')), ['Tenue: Uniform']);
+  assert.deepEqual(pruefeBeschreibung(erwartet, undefined)?.length, 3);
+  const termine = leseFeed(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:2', 'DTSTART:20270215T120000Z', 'DTEND:20270215T200000Z', 'SUMMARY:A',
+    'DESCRIPTION:Zeile 1\\nZeile 2', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n'));
+  assert.equal(termine[0].beschreibung, 'Zeile 1\nZeile 2');
 });

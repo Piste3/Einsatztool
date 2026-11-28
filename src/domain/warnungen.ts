@@ -2,7 +2,8 @@
 import { alle, type Db } from '../db/db.js';
 import { alterAm, datumChVonIso, lokalesDatum, jetztIso, zeitraumText } from './zeit.js';
 import { terminTitel } from './ics.js';
-import { abgleichFuerSchicht, type AbgleichErgebnis } from './ical-abgleich.js';
+import { ABSENDER_PLATZHALTER, abgleichFuerSchicht, pruefeBeschreibung, type AbgleichErgebnis } from './ical-abgleich.js';
+import { clubdeskText, leseAbgleichOptionen } from './clubdesk-text.js';
 
 export interface Warnung {
   code: string;
@@ -89,8 +90,18 @@ export async function warnungenFuerSchichten(db: Db, schichtIds: number[]): Prom
     const abgleich: AbgleichErgebnis = s.end_zeit > jetzt
       ? abgleichFuerSchicht(titel, s.start_zeit, s.end_zeit)
       : { status: 'unbekannt', grund: 'vorbei', gesucht: { titel, start: s.start_zeit, ende: s.end_zeit } };
+    // Wunsch Yann 28.11.2026: Stimmen Titel und Zeiten, prüft das Tool auch die Beschreibung.
+    if (abgleich.status === 'ok' && abgleich.termin) {
+      const erwartet = await clubdeskText(db, s.id, { ...leseAbgleichOptionen(), absenderPlatzhalter: ABSENDER_PLATZHALTER });
+      const fehlend = pruefeBeschreibung(erwartet.text, abgleich.termin.beschreibung);
+      if (fehlend) {
+        abgleich.status = 'text_abweicht';
+        abgleich.fehlendeZeilen = fehlend;
+      }
+    }
     const w: Warnung[] = [];
     if (abgleich.status === 'fehlt') w.push({ code: 'W_TERMIN_FEHLT', text: 'Kein Clubdesk-Termin gefunden.' });
+    if (abgleich.status === 'text_abweicht') w.push({ code: 'W_TERMIN_TEXT', text: 'Die Beschreibung in Clubdesk weicht vom Text für den Clubdesk-Termin ab.' });
     if (abgleich.status === 'titel_abweicht' && abgleich.termin) {
       w.push({ code: 'W_TERMIN_TITEL', text: `Clubdesk-Termin zur gleichen Zeit hat einen anderen Titel («${abgleich.termin.titel}»).` });
     }

@@ -68,6 +68,7 @@ export function abgleichPunkt(a: AbgleichErgebnis): Roh {
     ok: 'Clubdesk-Termin gefunden',
     zeit_abweicht: 'Zeiten in Clubdesk weichen ab',
     titel_abweicht: 'Titel in Clubdesk weicht ab',
+    text_abweicht: 'Beschreibung in Clubdesk weicht ab',
     fehlt: 'Kein Clubdesk-Termin gefunden',
     unbekannt: 'Abgleich nicht verfügbar',
   };
@@ -81,9 +82,10 @@ export function abgleichPunkt(a: AbgleichErgebnis): Roh {
  */
 export function abgleichZelle(a: AbgleichErgebnis): Roh {
   const art: Record<string, { text: string; farbe: string; titel: string }> = {
-    ok: { text: '✓ OK', farbe: 'gruen', titel: 'Der Termin in Clubdesk stimmt.' },
+    ok: { text: '✓ OK', farbe: 'gruen', titel: 'Der Termin in Clubdesk stimmt: Titel, Zeiten und Beschreibung.' },
     zeit_abweicht: { text: 'Zeit anders', farbe: 'rot', titel: 'Die Zeiten in Clubdesk weichen ab. Passe den Termin in Clubdesk an.' },
     titel_abweicht: { text: 'Titel anders', farbe: 'orange', titel: 'Clubdesk hat zur gleichen Zeit einen Termin mit anderem Titel. Passe den Titel in Clubdesk an.' },
+    text_abweicht: { text: 'Text anders', farbe: 'orange', titel: 'Titel und Zeiten stimmen. Die Beschreibung in Clubdesk weicht vom Text ab, den «Kopieren» liefert. Kopiere ihn neu (Dokumente › Text für Clubdesk-Termin).' },
     fehlt: { text: 'Fehlt', farbe: 'rot', titel: 'Clubdesk hat keinen passenden Termin. Erfasse ihn in Clubdesk (Dokumente › Text für Clubdesk-Termin).' },
     unbekannt: { text: '–', farbe: 'grau', titel: a.grund === 'vorbei' ? 'Die Schicht ist vorbei. Das Tool prüft nur kommende Schichten.' : 'Der Feed von Clubdesk ist nicht geladen. Prüfe Admin › Einstellungen › Clubdesk.' },
   };
@@ -97,6 +99,7 @@ export function abgleichZelle(a: AbgleichErgebnis): Roh {
     <p class="tipp-titel">${x.titel}</p>
     ${g && a.status !== 'unbekannt' ? html`<p class="tipp-zeile"><span class="unter">Gesucht</span><br>${zeile(g.titel[0], g.start, g.ende)}${g.titel.length > 1 ? html`<br><span class="unter">oder Titel «${g.titel.slice(1).join('», «')}»</span>` : ''}</p>` : ''}
     ${a.termin ? html`<p class="tipp-zeile"><span class="unter">In Clubdesk</span><br>${zeile(a.termin.titel, a.termin.start, a.termin.ende)}</p>` : ''}
+    ${a.status === 'text_abweicht' && a.fehlendeZeilen?.length ? html`<p class="tipp-zeile"><span class="unter">Fehlt in der Beschreibung</span><br>${a.fehlendeZeilen.map((z, i) => html`${i ? html`<br>` : ''}«${z}»`)}</p>` : ''}
     ${a.status === 'fehlt' ? html`<p class="tipp-zeile"><span class="unter">In Clubdesk am selben Tag</span><br>${a.amTag?.length ? a.amTag.map((t, i) => html`${i ? html`<br>` : ''}${t.titel} (${lokaleZeit(t.start)}–${lokaleZeit(t.ende)})`) : 'kein Termin'}</p>` : ''}
     <p class="tipp-fuss unter">${f.geladenAm ? `Feed geladen ${datumZeit(f.geladenAm)}, ${f.termine?.length ?? 0} Termine.` : 'Feed nicht geladen.'}${f.fehler ? ` Letzter Versuch: ${f.fehler}.` : ''}</p>
   </div>
