@@ -3,7 +3,7 @@
 import type { Express, Request, Response } from 'express';
 import nodemailer from 'nodemailer';
 import type { Abhaengigkeiten } from './app.js';
-import { nurAdmin, zurueck } from './app.js';
+import { nurAdmin, nurAufgebot, zurueck } from './app.js';
 import { ausUmgebung, envDateiPfad } from '../config.js';
 import { testeVerbindung } from '../db/db.js';
 import {
@@ -344,15 +344,18 @@ export function registriereKonfiguration(app: Express, deps: Abhaengigkeiten): v
     starteNeu(res, reiterPfad('server'));
   });
 
-  app.post(`${PFAD}/ical-laden`, nurAdmin, async (req, res) => {
+  // Feed sofort laden. Admin › Einstellungen › Clubdesk (nur Admin) und Knopf ↻ im Kopf der Spalte «Clubdesk»
+  // der Einsatz-Übersicht (Admin und Aufgebot, Wunsch Yann 28.11.2026). Zurück auf die aufrufende Seite.
+  const ladeFeedJetzt = async (req: Request, res: Response, standard: string) => {
     const url = (kuenftigeWerte(q()).CLUBDESK_ICAL_URL ?? '').trim();
-    const ziel = `${reiterPfad('clubdesk')}#ical`;
-    if (!url) throw new Eingabefehler('Die Adresse des iCal-Feeds fehlt. Speichere sie zuerst.');
+    if (!url) throw new Eingabefehler('Die Adresse des iCal-Feeds fehlt. Ein Admin trägt sie in Admin › Einstellungen › Clubdesk ein.');
     setzeFeedUrl(url);
     const r = await holeFeed(url, deps.icalFetch);
-    if (r.ok) zurueck(req, res, ziel, `Feed geladen: ${r.anzahl} Termine.`);
-    else zurueck(req, res, ziel, `Feed nicht geladen: ${r.fehler}`, 'fehler');
-  });
+    if (r.ok) zurueck(req, res, standard, `Feed geladen: ${r.anzahl} Termine.`);
+    else zurueck(req, res, standard, `Feed nicht geladen: ${r.fehler}`, 'fehler');
+  };
+  app.post(`${PFAD}/ical-laden`, nurAdmin, (req, res) => ladeFeedJetzt(req, res, `${reiterPfad('clubdesk')}#ical`));
+  app.post('/clubdesk/feed-laden', nurAufgebot, (req, res) => ladeFeedJetzt(req, res, '/'));
 
   app.post(`${PFAD}/smtp-test`, nurAdmin, async (req, res) => {
     const an = typeof req.body?.an === 'string' ? req.body.an.trim() : '';

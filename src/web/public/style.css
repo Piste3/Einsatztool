@@ -1374,3 +1374,8 @@ body.handy .frage-fenster { margin: auto; width: calc(100vw - 1.5rem); border-ra
 .tipp-inhalt p:last-child { margin-bottom: 0; }
 .tipp-titel { font-weight: 600; }
 .tipp-fuss { border-top: 1px solid var(--linie); padding-top: .45rem; font-size: .78rem; }
+/* Knopf ↻ im Kopf der Spalte «Clubdesk»: Feed sofort neu laden (Wunsch Yann 28.11.2026). */
+.th-mit-knopf { display: inline-flex; align-items: center; gap: .3rem; }
+.knopf-mini { border: 1px solid var(--linie); background: var(--flaeche); color: var(--text); border-radius: 6px; width: 1.4rem; height: 1.4rem; padding: 0;
+  font-size: .85rem; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.knopf-mini:hover { border-color: var(--linie-stark); }

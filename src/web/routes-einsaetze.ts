@@ -256,7 +256,7 @@ ${e.bemerkung_extern ? html`<p class="bemerkung"><strong>Extern:</strong> ${mehr
     const schichtTabelle = html`<section aria-labelledby="schichten-titel">
 <div class="titelzeile"><h2 id="schichten-titel">Schichten</h2><a class="knopf klein" href="/einsaetze/${e.id}/schichten/neu">+ Schicht hinzufügen</a></div>
 ${!schichten.length ? html`<p class="leer">Keine Schichten.</p>` : html`<div class="rahmen"><table class="tabelle schicht-tabelle">
-  <thead><tr><th>Schicht</th><th>Besetzung</th><th>Offen</th><th>Rollen</th><th class="zahl">Essen</th><th>Publiziert</th><th>Clubdesk</th><th><span class="sr">Aktionen</span></th></tr></thead>
+  <thead><tr><th>Schicht</th><th>Besetzung</th><th>Offen</th><th>Rollen</th><th class="zahl">Essen</th><th>Publiziert</th><th><span class="th-mit-knopf">Clubdesk <form method="post" action="/clubdesk/feed-laden" class="inline">${formFelder(kx, hier)}<button type="submit" class="knopf-mini" title="Clubdesk-Feed jetzt neu laden" aria-label="Clubdesk-Feed jetzt neu laden">↻</button></form></span></th><th><span class="sr">Aktionen</span></th></tr></thead>
   <tbody>${schichten.map((s) => {
     const z = zahlen.get(s.id)!;
     const ws = w.get(s.id)!;

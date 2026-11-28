@@ -64,10 +64,22 @@ test('T57b Feed jetzt laden: Anzahl oder Fehler, nur Admin', async () => {
     const { einsatzId } = await einsatz(t.db, 'Stadtlauf', inTagen(5, 8), inTagen(5, 12));
     const hole = async (p: string) => (await fetch(`${app.url}${p}`, { headers: { cookie: admin.cookie } })).text();
     const uebersicht = await hole(`/einsaetze/${einsatzId}`);
-    assert.match(uebersicht, /<th>Clubdesk<\/th>/);
+    assert.match(uebersicht, /<th><span class="th-mit-knopf">Clubdesk /);
     assert.match(uebersicht, /<details class="tipp">[\s\S]*?>Fehlt<\/summary>[\s\S]*?Gesucht[\s\S]*?Stadtlauf/);
     assert.match(uebersicht, /Clubdesk-Termin anpassen\./);
     assert.match(await hole('/'), /Stadtlauf: Clubdesk-Termin anpassen/);
+    // Knopf ↻ im Kopf der Spalte: auch für die Aufgebotsstelle, zurück auf den Einsatz.
+    assert.match(uebersicht, /action="\/clubdesk\/feed-laden"/);
+    antwort = new Response(ICS, { status: 200 });
+    const vorher = abrufe.length;
+    const r2 = await fetch(`${app.url}/clubdesk/feed-laden`, {
+      method: 'POST', redirect: 'manual',
+      headers: { cookie: aufgebot.cookie, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ _csrf: aufgebot.csrf, zurueck: `/einsaetze/${einsatzId}` }),
+    });
+    assert.equal(r2.status, 303);
+    assert.equal(r2.headers.get('location'), `/einsaetze/${einsatzId}`);
+    assert.equal(abrufe.length, vorher + 1);
     // Ohne Feed: grau, kein Punkt in «Zu tun».
     leereFeed();
     const ohne = await hole(`/einsaetze/${einsatzId}`);
