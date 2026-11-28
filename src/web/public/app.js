@@ -166,12 +166,17 @@
   // Ein geschlossenes <details> zeigt seinen Inhalt nicht. Darum öffnet das Darüberfahren das Fenster.
   // Ein Klick hält es offen (data-fest), ein zweiter Klick schliesst es.
   document.addEventListener('mouseover', function (ev) {
+    // Bei einem Fehler ist die Pille ein Link zum Beheben (<span class="tipp">). Darüberfahren zeigt das Fenster trotzdem.
+    var sp = ev.target.closest && ev.target.closest('span.tipp');
+    if (sp && !sp.classList.contains('schwebt')) { sp.classList.add('schwebt'); tippLage(sp); return; }
     var t = ev.target.closest && ev.target.closest('details.tipp');
     if (!t || t.open) return;
     t.classList.add('schwebt');
     t.open = true;
   });
   document.addEventListener('mouseout', function (ev) {
+    var sp = ev.target.closest && ev.target.closest('span.tipp');
+    if (sp && !(ev.relatedTarget && sp.contains(ev.relatedTarget))) sp.classList.remove('schwebt');
     var t = ev.target.closest && ev.target.closest('details.tipp');
     if (!t || (ev.relatedTarget && t.contains(ev.relatedTarget))) return;
     t.classList.remove('schwebt');
@@ -190,6 +195,7 @@
     if (d.matches && d.matches('details.tipp') && d.open) tippLage(d);
   }, true);
   window.addEventListener('scroll', function () {
+    document.querySelectorAll('span.tipp.schwebt').forEach(function (t) { t.classList.remove('schwebt'); });
     document.querySelectorAll('details.tipp[open]').forEach(function (t) { t.classList.remove('schwebt'); t.removeAttribute('data-fest'); t.open = false; });
   }, true);
 

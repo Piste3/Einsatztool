@@ -273,7 +273,7 @@ ${!schichten.length ? html`<p class="leer">Keine Schichten.</p>` : html`<div cla
     <td>${z.rollen.length ? html`<span class="pillen">${z.rollen.map((r) => html`<span class="pille ${r.ist >= r.soll ? 'gruen' : 'rot'}">${r.rolle} ${r.ist}/${r.soll}</span>`)}</span>` : html`<span class="unter">–</span>`}</td>
     <td class="zahl">${z.essen}</td>
     <td>${s.publiziert ? punktMarke('Publiziert', 'gruen') : punktMarke('Nicht publiziert', 'grau')}</td>
-    <td>${abgleichZelle(ws.abgleich)}</td>
+    <td>${abgleichZelle(ws.abgleich, `/schichten/${s.id}/clubdesk?zurueck=${encodeURIComponent(hier)}`)}</td>
     <td class="aktionen-zelle"><a class="knopf klein" href="${besetzenPfad(e.id, schichten.length > 1 ? s.id : null)}">Besetzen ›</a></td>
   </tr>`;
   })}</tbody>

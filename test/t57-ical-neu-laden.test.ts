@@ -66,7 +66,7 @@ test('T57b Feed jetzt laden: Anzahl oder Fehler, nur Admin', async () => {
     const hole = async (p: string) => (await fetch(`${app.url}${p}`, { headers: { cookie: admin.cookie } })).text();
     const uebersicht = await hole(`/einsaetze/${einsatzId}`);
     assert.match(uebersicht, /<th><span class="th-mit-knopf">Clubdesk /);
-    assert.match(uebersicht, /<details class="tipp">[\s\S]*?>Fehlt<\/summary>[\s\S]*?Gesucht[\s\S]*?Stadtlauf/);
+    assert.match(uebersicht, /<span class="tipp"><a class="pille rot pille-link"[^>]*>Fehlt ›<\/a>[\s\S]*?Gesucht[\s\S]*?Stadtlauf/);
     assert.match(uebersicht, /Clubdesk-Termin anpassen\./);
     assert.match(await hole('/'), /Stadtlauf: Clubdesk-Termin anpassen/);
     // Knopf ↻ im Kopf der Spalte: auch für die Aufgebotsstelle, zurück auf den Einsatz.
@@ -91,8 +91,20 @@ test('T57b Feed jetzt laden: Anzahl oder Fehler, nur Admin', async () => {
     assert.doesNotMatch(gut, /Clubdesk-Termin anpassen/);
     setzeFeed([{ titel: 'Stadtlauf', start: s.start_zeit, ende: s.end_zeit, beschreibung: 'Alter Text' }], new Date().toISOString());
     const alt = await hole(`/einsaetze/${einsatzId}`);
-    assert.match(alt, />Text anders<\/summary>[\s\S]*?Fehlt in der Beschreibung/);
+    assert.match(alt, />Text anders ›<\/a>[\s\S]*?Fehlt in der Beschreibung/);
     assert.match(alt, /Clubdesk-Termin anpassen\./);
+    // Klick auf die Pille: Fenster zum Beheben mit Titel, Text zum Kopieren und Feed neu laden (Wunsch Yann 28.11.2026).
+    assert.match(alt, new RegExp(`<a class="pille orange pille-link" href="/schichten/${sid}/clubdesk\\?zurueck=`));
+    const fenster = await (await fetch(`${app.url}/schichten/${sid}/clubdesk?zurueck=/einsaetze/${einsatzId}`, { headers: { cookie: aufgebot.cookie, 'x-fragment': '1' } })).text();
+    assert.match(fenster, /Die Beschreibung weicht ab/);
+    assert.match(fenster, /id="cd_titel" readonly value="Stadtlauf"/);
+    assert.match(fenster, /data-kopieren-html="#cd_html"/);
+    assert.match(fenster, /action="\/clubdesk\/feed-laden"/);
+    assert.doesNotMatch(fenster, /<html/);
+    setzeFeed([], new Date().toISOString());
+    const fehlt = await (await fetch(`${app.url}/schichten/${sid}/clubdesk`, { headers: { cookie: admin.cookie } })).text();
+    assert.match(fehlt, /Der Termin fehlt in Clubdesk/);
+    assert.match(fehlt, new RegExp(`href="/schichten/${sid}/ics" download`));
 
     // Ohne Feed: grau, kein Punkt in «Zu tun».
     leereFeed();

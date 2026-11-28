@@ -5,7 +5,7 @@ import { STATUS_TEXT, KANAL_TEXT, STATUS, KANAELE, type Kanal, type Status } fro
 import { hauptnummer, nummerAnzeige, telLink, telefonText, whatsappNummer } from '../../domain/personen.js';
 import { sollFarbe } from '../../domain/zaehlung.js';
 import type { Warnung } from '../../domain/warnungen.js';
-import { feedStand, type AbgleichErgebnis } from '../../domain/ical-abgleich.js';
+import { clubdeskAnpassen, feedStand, type AbgleichErgebnis } from '../../domain/ical-abgleich.js';
 import { datumChVonIso, lokalesDatum, lokaleZeit, wochentagKurz, zeitraumText } from '../../domain/zeit.js';
 
 /** Symbole je Status (Legende in Matrix und Rückmeldungen). */
@@ -80,7 +80,7 @@ export function abgleichPunkt(a: AbgleichErgebnis): Roh {
  * Spalte «Clubdesk» (Wunsch Yann 28.11.2026): Pille mit Ergebnis und Fenster beim Darüberfahren.
  * Das Fenster nennt den Grund, den gesuchten und den gefundenen Termin. Ohne Skript öffnet ein Klick das Fenster.
  */
-export function abgleichZelle(a: AbgleichErgebnis): Roh {
+export function abgleichZelle(a: AbgleichErgebnis, beheben?: string): Roh {
   const art: Record<string, { text: string; farbe: string; titel: string }> = {
     ok: { text: '✓ OK', farbe: 'gruen', titel: 'Der Termin in Clubdesk stimmt: Titel, Zeiten und Beschreibung.' },
     zeit_abweicht: { text: 'Zeit anders', farbe: 'rot', titel: 'Die Zeiten in Clubdesk weichen ab. Passe den Termin in Clubdesk an.' },
@@ -93,16 +93,24 @@ export function abgleichZelle(a: AbgleichErgebnis): Roh {
   const f = feedStand();
   const g = a.gesucht;
   const zeile = (titel: string, start: string, ende: string) => html`<strong>${titel}</strong><br>${zeitraumText(start, ende)}`;
-  return html`<details class="tipp">
-  <summary class="pille ${x.farbe}" aria-label="Clubdesk: ${x.titel}">${x.text}</summary>
-  <div class="tipp-inhalt" role="tooltip">
+  const fenster = html`  <div class="tipp-inhalt" role="tooltip">
     <p class="tipp-titel">${x.titel}</p>
     ${g && a.status !== 'unbekannt' ? html`<p class="tipp-zeile"><span class="unter">Gesucht</span><br>${zeile(g.titel[0], g.start, g.ende)}${g.titel.length > 1 ? html`<br><span class="unter">oder Titel «${g.titel.slice(1).join('», «')}»</span>` : ''}</p>` : ''}
     ${a.termin ? html`<p class="tipp-zeile"><span class="unter">In Clubdesk</span><br>${zeile(a.termin.titel, a.termin.start, a.termin.ende)}</p>` : ''}
     ${a.status === 'text_abweicht' && a.fehlendeZeilen?.length ? html`<p class="tipp-zeile"><span class="unter">Fehlt in der Beschreibung</span><br>${a.fehlendeZeilen.map((z, i) => html`${i ? html`<br>` : ''}«${z}»`)}</p>` : ''}
     ${a.status === 'fehlt' ? html`<p class="tipp-zeile"><span class="unter">In Clubdesk am selben Tag</span><br>${a.amTag?.length ? a.amTag.map((t, i) => html`${i ? html`<br>` : ''}${t.titel} (${lokaleZeit(t.start)}–${lokaleZeit(t.ende)})`) : 'kein Termin'}</p>` : ''}
+    ${beheben && clubdeskAnpassen(a) ? html`<p class="tipp-zeile"><strong>Klick auf die Pille: beheben.</strong></p>` : ''}
     <p class="tipp-fuss unter">${f.geladenAm ? `Feed geladen ${datumZeit(f.geladenAm)}, ${f.termine?.length ?? 0} Termine.` : 'Feed nicht geladen.'}${f.fehler ? ` Letzter Versuch: ${f.fehler}.` : ''}</p>
   </div>
+`;
+  // Bei einem Fehler führt ein Klick auf die Pille zum Beheben (Wunsch Yann 28.11.2026). Darüberfahren zeigt weiter das Fenster.
+  if (beheben && clubdeskAnpassen(a)) {
+    return html`<span class="tipp"><a class="pille ${x.farbe} pille-link" href="${beheben}" data-eintrag data-fenster="breit" aria-label="Clubdesk: ${x.titel} Klicken zum Beheben.">${x.text} ›</a>
+  ${fenster}</span>`;
+  }
+  return html`<details class="tipp">
+  <summary class="pille ${x.farbe}" aria-label="Clubdesk: ${x.titel}">${x.text}</summary>
+  ${fenster}
 </details>`;
 }
 

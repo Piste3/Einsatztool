@@ -23,9 +23,9 @@ import { raenge as ladeRaenge, rollen as ladeRollen } from '../domain/stammdaten
 import { Eingabefehler, Konflikt, STATUS, STATUS_TEXT, KANAL_TEXT, id as leseId, liste, type Status, type Kanal } from '../domain/eingabe.js';
 import { alle } from '../db/db.js';
 import { feedStand } from '../domain/ical-abgleich.js';
-import { alterAm, datumChVonIso, lokalesDatum, lokaleZeit } from '../domain/zeit.js';
+import { alterAm, datumChVonIso, lokalesDatum, lokaleZeit, zeitraumText } from '../domain/zeit.js';
 import { html, mehrzeilig, Roh } from './html.js';
-import { k, aktuellerPfad } from './kontext.js';
+import { k, aktuellerPfad, sicheresZiel } from './kontext.js';
 import { druckseite, formFelder, mehrMenue, seite, seitenKopf, type PfadTeil } from './views/layout.js';
 import {
   abgleichPunkt, datumZeit, istSoll, kanalAuswahl, karte, knopfPost, rolleAuswahl, statusAuswahl, statusText, telefon, warnungen, zeitraum,
@@ -210,6 +210,59 @@ ${seitenKopf({ pfad: schichtPfad(s, 'Termintext'), titel: 'Text für den Clubdes
 </p>
 <details class="gruppe"><summary>Nur Text</summary><div class="feld"><label for="termintext">Text ohne Formatierung</label><textarea id="termintext" readonly rows="${zeilen}">${t.text}</textarea></div></details>
 <details class="gruppe"><summary>HTML-Quelltext</summary><div class="feld"><label for="cd_html">HTML für die Quelltext-Ansicht von Clubdesk</label><textarea id="cd_html" readonly rows="10">${t.html}</textarea></div></details>`));
+  });
+
+  // Clubdesk-Termin beheben (Wunsch Yann 28.11.2026): Klick auf die Pille in der Spalte «Clubdesk».
+  // Das Tool kann Clubdesk nicht ändern. Das Fenster zeigt, was in Clubdesk zu tun ist, mit Titel, Zeit und Text zum Kopieren.
+  // Mit Header «X-Fragment: 1» nur der Inhalt (Fenster), sonst eine ganze Seite (ohne Skript).
+  app.get('/schichten/:sid/clubdesk', nurAufgebot, async (req, res) => {
+    const kx = k(res);
+    const s = await ladeSchicht(db, leseId(req.params.sid));
+    const ziel = sicheresZiel(req.query.zurueck, `/einsaetze/${s.einsatz_id}`);
+    const a = (await warnungenFuerSchicht(db, s.id)).abgleich;
+    const t = await clubdeskText(db, s.id, { baseUrl: konfig.baseUrl, aufgebotMail: konfig.mailFrom, benutzer: kx.benutzer });
+    const zeit = zeitraumText(s.start_zeit, s.end_zeit);
+    const ct = a.termin;
+    const schritt: Record<string, Roh> = {
+      fehlt: html`<p><strong>Der Termin fehlt in Clubdesk.</strong> Lade den Kalendertermin herunter und importiere ihn in Clubdesk. Oder erfasse den Termin von Hand mit Titel, Zeit und Text unten.</p>
+  <p class="knopfreihe"><a class="knopf haupt" href="/schichten/${s.id}/ics" download>Kalendertermin (ICS) herunterladen</a></p>`,
+      zeit_abweicht: html`<p><strong>Die Zeiten weichen ab.</strong> Öffne in Clubdesk den Termin «${ct?.titel ?? ''}» und setze Beginn und Ende auf <strong>${zeit}</strong>.</p>
+  ${ct ? html`<p class="unter">Heute in Clubdesk: ${zeitraumText(ct.start, ct.ende)}</p>` : ''}`,
+      titel_abweicht: html`<p><strong>Der Titel weicht ab.</strong> Öffne in Clubdesk den Termin «${ct?.titel ?? ''}» (${ct ? zeitraumText(ct.start, ct.ende) : ''}) und ersetze den Titel durch den Titel unten.</p>`,
+      text_abweicht: html`<p><strong>Die Beschreibung weicht ab.</strong> Öffne in Clubdesk den Termin «${ct?.titel ?? ''}». Lösche die Beschreibung und füge den Text unten mit «Kopieren» ein.</p>
+  ${a.fehlendeZeilen?.length ? html`<p class="unter">Fehlt heute in Clubdesk: ${a.fehlendeZeilen.map((z, i) => html`${i ? ', ' : ''}«${z}»`)}</p>` : ''}`,
+      ok: html`<p class="meldung ok">Der Termin in Clubdesk stimmt. Es ist nichts zu tun.</p>`,
+      unbekannt: html`<p class="meldung hinweis">${a.grund === 'vorbei' ? 'Die Schicht ist vorbei. Das Tool prüft nur kommende Schichten.' : 'Der Feed von Clubdesk ist nicht geladen. Lade ihn mit dem Knopf unten.'}</p>`,
+    };
+    const inhalt = html`<div class="eintrag-fenster clubdesk-fenster">
+  <header class="eintrag-kopf">
+    <div>
+      <h2>Clubdesk-Termin: ${s.einsatz_name}${s.name !== s.einsatz_name ? ` · ${s.name}` : ''}</h2>
+      <p class="unter">${zeit}</p>
+    </div>
+    <button type="button" class="toast-zu" data-fenster-zu aria-label="Fenster schliessen">×</button>
+  </header>
+  ${schritt[a.status]}
+  <div class="feld"><label for="cd_titel">Titel</label><div class="zeilen-form"><input id="cd_titel" readonly value="${t.titel}" class="wachsen"><button type="button" class="knopf klein" data-kopieren="#cd_titel">Kopieren</button></div></div>
+  <div class="feld"><label for="cd_zeit">Zeit</label><input id="cd_zeit" readonly value="${zeit}"></div>
+  <div class="feld"><label>Text</label><div class="karte cd-vorschau" id="cd_vorschau">${new Roh(fuerVorschau(t.html))}</div></div>
+  <textarea id="cd_text" hidden readonly>${t.text}</textarea><textarea id="cd_html" hidden readonly>${t.html}</textarea>
+  <p class="knopfreihe">
+    <button type="button" class="knopf haupt" data-kopieren-html="#cd_html" data-kopieren-text="#cd_text" data-kopieren-auswahl="#cd_vorschau">Text kopieren</button>
+    <button type="button" class="knopf" data-kopieren="#cd_text">Nur Text kopieren</button>
+    ${a.status !== 'fehlt' ? html`<a class="knopf" href="/schichten/${s.id}/ics" download>Kalendertermin (ICS)</a>` : ''}
+  </p>
+  <p class="unter">Nach der Änderung in Clubdesk: Feed neu laden. Die Spalte zeigt dann den neuen Stand.</p>
+  <div class="knopfreihe">
+    <form method="post" action="/clubdesk/feed-laden" class="inline">${formFelder(kx, ziel)}<button type="submit" class="knopf">↻ Feed jetzt laden</button></form>
+    <a class="knopf" href="${ziel}" data-fenster-zu>Schliessen</a>
+  </div>
+</div>`;
+    if (req.get('x-fragment') === '1') {
+      res.type('html').send(inhalt.toString());
+      return;
+    }
+    res.send(seite(kx, 'Clubdesk-Termin', 'einsaetze', html`${seitenKopf({ pfad: schichtPfad(s, 'Clubdesk'), titel: 'Clubdesk-Termin beheben' })}${inhalt}`));
   });
 
   // Regel 20: Druckansicht des Aufgebots. Ein Brief je bestätigter Person, je Brief eine A4-Seite.
