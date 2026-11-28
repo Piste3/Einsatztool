@@ -2,11 +2,12 @@
 // Nur Anzeige. Die Liste sperrt keine Aktion (Warnen statt verbieten).
 // Seit 23.11.2026 (Wunsch Yann): nur wichtige Punkte, höchstens eine Zeile je Art.
 // Seit 26.11.2026 (Wunsch Yann) auch keine fehlenden Personen: Die Schichten-Tabelle zeigt sie.
-// Unsichere Personen, offene Nachrichten, Warnungen bei Einträgen, Rollenbedarf und Clubdesk-Abgleich
-// stehen nicht mehr hier. Sie zeigen sich in «Besetzen» und in der Schichten-Tabelle.
+// Unsichere Personen, offene Nachrichten, Warnungen bei Einträgen und Rollenbedarf
+// stehen nicht mehr hier. Seit 28.11.2026 (Wunsch Yann) steht der Clubdesk-Abgleich wieder hier,
+// wenn ein Termin in Clubdesk fehlt oder abweicht. Sie zeigen sich in «Besetzen» und in der Schichten-Tabelle.
 import type { SchichtZahlen } from './zaehlung.js';
 
-export type ZuTunArt = 'zeit_offen' | 'einsatzleitung' | 'unbestaetigt' | 'kein_soll';
+export type ZuTunArt = 'zeit_offen' | 'einsatzleitung' | 'unbestaetigt' | 'kein_soll' | 'clubdesk';
 
 export interface ZuTunPunkt {
   art: ZuTunArt;
@@ -25,6 +26,8 @@ export interface LageEingabe {
   zahlen: Map<number, SchichtZahlen>;
   /** Schichten mit Einsatzleitung (angemeldet oder bestätigt). Leer = die Rolle «Einsatzleitung» gibt es nicht. */
   mitEinsatzleitung: Set<number> | null;
+  /** Schichten, deren Termin in Clubdesk fehlt oder abweicht (clubdeskAnpassen()). */
+  clubdesk?: Set<number>;
 }
 
 export interface Lage {
@@ -67,6 +70,12 @@ export function einsatzLage(e: LageEingabe): Lage {
   const ohneSoll = kommend.filter((s) => s.soll_anzahl === null || s.soll_anzahl <= 0);
   if (ohneSoll.length) {
     punkte.push({ art: 'kein_soll', schichtId: ohneSoll[0].id, anzahl: 0, text: mehrere ? `Kein Soll festgelegt: ${namen(ohneSoll)}.` : 'Kein Soll festgelegt.' });
+  }
+
+  // Clubdesk-Termin fehlt oder weicht ab (Wunsch Yann 28.11.2026). Ohne geladenen Feed kein Punkt.
+  const clubdesk = e.clubdesk ? kommend.filter((s) => e.clubdesk!.has(s.id)) : [];
+  if (clubdesk.length) {
+    punkte.push({ art: 'clubdesk', schichtId: clubdesk[0].id, anzahl: 0, text: mehrere ? `Clubdesk-Termin anpassen: ${namen(clubdesk)}.` : 'Clubdesk-Termin anpassen.', unter: 'Termin fehlt oder weicht ab.' });
   }
 
   return { vorbei: e.schichten.length > 0 && e.schichten.every((s) => s.end_zeit <= e.jetzt), punkte, unbestaetigt };

@@ -15,6 +15,8 @@ import { ablaufText, entraAblauf, inZweiJahren, type EntraAblauf } from '../doma
 import { datumCh } from '../domain/zeit.js';
 import { ABSENDER_NAME } from '../domain/mail-vorlagen.js';
 import { smtpOptionen } from '../jobs/mail-worker.js';
+import { holeFeed, setzeFeedUrl } from '../jobs/ical-cache.js';
+import { feedStand } from '../domain/ical-abgleich.js';
 import { log } from '../log.js';
 import { html, Roh } from './html.js';
 import { k, type Kontext } from './kontext.js';
@@ -181,6 +183,7 @@ ${reiter === 'mail' ? html`<section class="abschnitt" id="smtp">
     <input name="an" type="email" required maxlength="200" value="${kx.benutzer!.email ?? ''}" aria-label="Empfänger">
     <button type="submit" class="knopf">Testmail senden</button></form>
 </section>` : ''}
+${reiter === 'clubdesk' ? icalAbschnitt(kx) : ''}
 ${reiter === 'server' ? html`<section class="abschnitt" id="neustart">
   <h2>Server neu starten</h2>
   ${deps.neustart
@@ -190,6 +193,22 @@ ${reiter === 'server' ? html`<section class="abschnitt" id="neustart">
     <button type="submit" class="knopf">Neu starten</button></form>`
     : html`<p class="unter">Ein Neustart über diese Seite ist hier nicht möglich.</p>`}
 </section>` : ''}`);
+}
+
+/** Stand des Clubdesk-Feeds und Knopf «Feed jetzt laden» (Wunsch Yann 28.11.2026). */
+function icalAbschnitt(kx: Kontext): Roh {
+  const f = feedStand();
+  const stand = f.geladenAm
+    ? html`Zuletzt geladen ${datumZeit(f.geladenAm)}: ${f.termine?.length ?? 0} Termine.`
+    : html`Der Feed ist noch nicht geladen.`;
+  return html`<section class="abschnitt" id="ical">
+  <h2>iCal-Feed von Clubdesk</h2>
+  <p>${stand}</p>
+  ${f.fehler ? html`<div class="meldung fehler">Letzter Versuch fehlgeschlagen: ${f.fehler}. Der alte Stand bleibt.</div>` : ''}
+  <p class="unter">Das Tool lädt den Feed alle 15 Minuten. Der Knopf lädt die gespeicherte Adresse sofort, auch ohne Neustart.</p>
+  <form method="post" action="${PFAD}/ical-laden" class="zeilen-form">${formFelder(kx)}
+    <button type="submit" class="knopf">Feed jetzt laden</button></form>
+</section>`;
 }
 
 /** Link direkt zu «Zertifikate und Geheimnisse» der App im Entra Admin Center. Nur mit einer gültigen Client-ID. */
@@ -323,6 +342,16 @@ export function registriereKonfiguration(app: Express, deps: Abhaengigkeiten): v
     if (!deps.neustart) throw new Eingabefehler('Ein Neustart über diese Seite ist hier nicht möglich.');
     if (req.body?.bestaetigt !== '1') throw new Eingabefehler('Bestätige den Neustart mit dem Häkchen.');
     starteNeu(res, reiterPfad('server'));
+  });
+
+  app.post(`${PFAD}/ical-laden`, nurAdmin, async (req, res) => {
+    const url = (kuenftigeWerte(q()).CLUBDESK_ICAL_URL ?? '').trim();
+    const ziel = `${reiterPfad('clubdesk')}#ical`;
+    if (!url) throw new Eingabefehler('Die Adresse des iCal-Feeds fehlt. Speichere sie zuerst.');
+    setzeFeedUrl(url);
+    const r = await holeFeed(url, deps.icalFetch);
+    if (r.ok) zurueck(req, res, ziel, `Feed geladen: ${r.anzahl} Termine.`);
+    else zurueck(req, res, ziel, `Feed nicht geladen: ${r.fehler}`, 'fehler');
   });
 
   app.post(`${PFAD}/smtp-test`, nurAdmin, async (req, res) => {

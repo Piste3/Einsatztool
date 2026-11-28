@@ -84,10 +84,16 @@ export async function warnungenFuerSchichten(db: Db, schichtIds: number[]): Prom
   for (const s of schichten) {
     proSchicht.set(s.id, s);
     // Regel 17.4.3: Abgleich nur für Schichten, deren Ende in der Zukunft liegt.
-    const abgleich: AbgleichErgebnis =
-      s.end_zeit > jetzt ? abgleichFuerSchicht(terminTitel(s), s.start_zeit, s.end_zeit) : { status: 'unbekannt' };
+    // Seit 28.11.2026: Der Titel darf auch nur der Name des Einsatzes sein.
+    const titel = [terminTitel(s), s.einsatz_name];
+    const abgleich: AbgleichErgebnis = s.end_zeit > jetzt
+      ? abgleichFuerSchicht(titel, s.start_zeit, s.end_zeit)
+      : { status: 'unbekannt', grund: 'vorbei', gesucht: { titel, start: s.start_zeit, ende: s.end_zeit } };
     const w: Warnung[] = [];
     if (abgleich.status === 'fehlt') w.push({ code: 'W_TERMIN_FEHLT', text: 'Kein Clubdesk-Termin gefunden.' });
+    if (abgleich.status === 'titel_abweicht' && abgleich.termin) {
+      w.push({ code: 'W_TERMIN_TITEL', text: `Clubdesk-Termin zur gleichen Zeit hat einen anderen Titel («${abgleich.termin.titel}»).` });
+    }
     if (abgleich.status === 'zeit_abweicht' && abgleich.termin) {
       w.push({
         code: 'W_TERMIN_ZEIT',

@@ -19,21 +19,44 @@ export function leseFeed(text: string): FeedTermin[] {
   return termine;
 }
 
-export async function holeFeed(url: string, f: typeof fetch = fetch): Promise<void> {
+/** Clubdesk zeigt die Adresse oft mit «webcal://». Das Tool holt sie über HTTPS. */
+export function feedAdresse(url: string): string {
+  return url.trim().replace(/^webcal:\/\//i, 'https://');
+}
+
+export interface FeedErgebnis {
+  ok: boolean;
+  anzahl: number;
+  fehler?: string;
+}
+
+export async function holeFeed(url: string, f: typeof fetch = fetch): Promise<FeedErgebnis> {
   try {
-    const r = await f(url, { signal: AbortSignal.timeout(30000) });
+    const r = await f(feedAdresse(url), { signal: AbortSignal.timeout(30000) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    setzeFeed(leseFeed(await r.text()), jetztIso());
+    const termine = leseFeed(await r.text());
+    setzeFeed(termine, jetztIso());
+    return { ok: true, anzahl: termine.length };
   } catch (e) {
     // Regel 17.4.2: Der alte Stand bleibt.
     setzeFeedFehler((e as Error).message, jetztIso());
     log('warn', `iCal-Feed nicht geladen: ${(e as Error).message}`);
+    return { ok: false, anzahl: 0, fehler: (e as Error).message };
   }
 }
 
+/** Adresse, die der Job alle 15 Minuten holt. «Feed jetzt laden» setzt sie neu (ohne Neustart). */
+let aktuelleUrl = '';
+
+export function setzeFeedUrl(url: string): void {
+  aktuelleUrl = url;
+}
+
 export function starteIcalCache(url: string): () => void {
-  if (!url) return () => undefined;
-  void holeFeed(url);
-  const t = setInterval(() => void holeFeed(url), 15 * 60 * 1000);
+  aktuelleUrl = url;
+  if (aktuelleUrl) void holeFeed(aktuelleUrl);
+  const t = setInterval(() => {
+    if (aktuelleUrl) void holeFeed(aktuelleUrl);
+  }, 15 * 60 * 1000);
   return () => clearInterval(t);
 }

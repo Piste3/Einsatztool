@@ -50,6 +50,12 @@ export function registriereStart(app: Express, deps: Abhaengigkeiten): void {
     for (const e of u.einsaetze) {
       if (e.unbestaetigt > 0) punkte.push(punkt(punktMarke('Bestätigen', 'blau'), `${e.name}: ${e.unbestaetigt} ${e.unbestaetigt === 1 ? 'Anmeldung' : 'Anmeldungen'} bestätigen`, `/einsaetze/${e.id}`));
     }
+    // Clubdesk-Termin fehlt oder weicht ab (Wunsch Yann 28.11.2026).
+    for (const e of u.einsaetze) {
+      if (!e.clubdesk.length) continue;
+      const text = e.schichten.length === 1 ? `${e.name}: Clubdesk-Termin anpassen` : `${e.name}: Clubdesk-Termin anpassen (${e.clubdesk.join(', ')})`;
+      punkte.push(punkt(punktMarke('Clubdesk', 'rot'), text, `/einsaetze/${e.id}#schichten-titel`));
+    }
     const naechster = u.einsaetze.find((e) => e.schichten.some((s) => s.end_zeit > jetzt));
     const naechsterStart = naechster?.schichten.find((s) => s.end_zeit > jetzt)?.start_zeit;
 

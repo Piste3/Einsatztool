@@ -1357,3 +1357,18 @@ body.handy .frage-fenster { margin: auto; width: calc(100vw - 1.5rem); border-ra
 .einsatz-verlauf .verlauf-text { overflow-wrap: anywhere; max-width: 42rem; }
 .einsatz-verlauf tr.verlauf-einsatz td:nth-child(2) { color: var(--grau); }
 @media (max-width: 700px) { .besetzen-filtergruppe .filter-chips { border-left: 0; padding-left: 0; } }
+
+/* Spalte «Clubdesk»: Pille mit Fenster beim Darüberfahren (Wunsch Yann 28.11.2026).
+   Ohne Skript öffnet ein Klick das Fenster (<details>). app.js setzt die Lage (position: fixed), damit der Rahmen der Tabelle nichts abschneidet. */
+.tipp { position: relative; display: inline-block; }
+.tipp > summary { list-style: none; cursor: help; }
+.tipp > summary::-webkit-details-marker { display: none; }
+.tipp-inhalt { display: none; position: absolute; z-index: 60; top: calc(100% + 6px); right: 0; width: 20rem; max-width: calc(100vw - 2rem);
+  background: var(--flaeche); color: var(--text); border: 1px solid var(--linie-stark); border-radius: var(--radius); box-shadow: var(--schatten-menue);
+  padding: .7rem .85rem; font-size: .85rem; line-height: 1.4; white-space: normal; text-align: left; font-weight: normal; }
+.tipp[open] > .tipp-inhalt { display: block; }
+.tipp-inhalt.fest { position: fixed; top: auto; right: auto; }
+.tipp-inhalt p { margin: 0 0 .5rem; }
+.tipp-inhalt p:last-child { margin-bottom: 0; }
+.tipp-titel { font-weight: 600; }
+.tipp-fuss { border-top: 1px solid var(--linie); padding-top: .45rem; font-size: .78rem; }

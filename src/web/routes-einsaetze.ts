@@ -26,6 +26,7 @@ import { zeileAlsHtml } from '../domain/textformat.js';
 import { Eingabefehler, Konflikt, KANAL_TEXT, STATUS_TEXT, id as leseId, type Kanal, type Status } from '../domain/eingabe.js';
 import { rolleKurz } from '../domain/stammdaten.js';
 import { einsatzLage, type ZuTunPunkt } from '../domain/einsatz-lage.js';
+import { clubdeskAnpassen } from '../domain/ical-abgleich.js';
 const EINSATZLEITUNG = 'Einsatzleitung';
 import { filterFuerListe } from '../domain/filter.js';
 import { alle } from '../db/db.js';
@@ -33,7 +34,7 @@ import { html, mehrzeilig, Roh } from './html.js';
 import { k, aktuellerPfad } from './kontext.js';
 import { druckseite, formFelder, mehrMenue, seite, seitenKopf, type Reiter } from './views/layout.js';
 import {
-  abgleichPunkt, datumZeit, tenueFeld, istSoll, kachel, kachelLegende, KACHEL_TEXT, knopfPost, bestaetigenFrage, nameMitRang, publiziertMarke, punktMarke, statusText, warnungen, zeitraum, type KachelArt,
+  abgleichZelle, datumZeit, tenueFeld, istSoll, kachel, kachelLegende, KACHEL_TEXT, knopfPost, bestaetigenFrage, nameMitRang, publiziertMarke, punktMarke, statusText, warnungen, zeitraum, type KachelArt,
 } from './views/teile.js';
 import { datumChVonIso, jetztIso, lokalesDatum, lokaleZeit, wochentagKurz } from '../domain/zeit.js';
 
@@ -188,6 +189,7 @@ ${liste.length === 0 ? html`<p class="leer">Keine Einsätze.</p>` : html`
       schichten,
       zahlen,
       mitEinsatzleitung: elRolle ? new Set(elEintraege.map((a) => a.schicht_id)) : null,
+      clubdesk: new Set(ids.filter((sid) => w.get(sid) && clubdeskAnpassen(w.get(sid)!.abgleich))),
     });
 
     // Zahl der Personen mit Eintrag (für den Reiter «Besetzen»).
@@ -223,6 +225,7 @@ ${e.bemerkung_extern ? html`<p class="bemerkung"><strong>Extern:</strong> ${mehr
         case 'unbestaetigt': return html`<span class="knopfreihe"><a class="knopf klein" href="${besetzenPfad(e.id, schichten.length > 1 ? 'alle' : null, 'neu')}">Ansehen ›</a>${knopfPost(kx, `/einsaetze/${e.id}/alle-bestaetigen`, lage.unbestaetigt === 1 ? 'Bestätigen' : `Alle ${lage.unbestaetigt} bestätigen`, {}, 'knopf klein', hier)}</span>`;
         case 'einsatzleitung': return html`<a class="knopf klein" href="${besetzen('alle')}">Eintragen ›</a>`;
         case 'zeit_offen': return html`<a class="knopf klein" href="/einsaetze/${e.id}/schichten">Zeiten eintragen</a>`;
+        case 'clubdesk': return html`<a class="knopf klein" href="#schichten-titel">Ansehen ›</a>`;
         default: return html`<a class="knopf klein" href="${besetzen('alle')}">Zeigen ›</a>`;
       }
     };
@@ -253,7 +256,7 @@ ${e.bemerkung_extern ? html`<p class="bemerkung"><strong>Extern:</strong> ${mehr
     const schichtTabelle = html`<section aria-labelledby="schichten-titel">
 <div class="titelzeile"><h2 id="schichten-titel">Schichten</h2><a class="knopf klein" href="/einsaetze/${e.id}/schichten/neu">+ Schicht hinzufügen</a></div>
 ${!schichten.length ? html`<p class="leer">Keine Schichten.</p>` : html`<div class="rahmen"><table class="tabelle schicht-tabelle">
-  <thead><tr><th>Schicht</th><th>Besetzung</th><th>Offen</th><th>Rollen</th><th class="zahl">Essen</th><th>Publiziert</th><th><span class="sr">Aktionen</span></th></tr></thead>
+  <thead><tr><th>Schicht</th><th>Besetzung</th><th>Offen</th><th>Rollen</th><th class="zahl">Essen</th><th>Publiziert</th><th>Clubdesk</th><th><span class="sr">Aktionen</span></th></tr></thead>
   <tbody>${schichten.map((s) => {
     const z = zahlen.get(s.id)!;
     const ws = w.get(s.id)!;
@@ -264,12 +267,13 @@ ${!schichten.length ? html`<p class="leer">Keine Schichten.</p>` : html`<div cla
       warnZahl.get(s.id) ? html`<span class="pille orange">⚠ ${warnZahl.get(s.id)}</span>` : '',
     ].filter((x) => x !== '');
     return html`<tr class="${s.end_zeit <= jetzt ? 'vergangen' : ''}">
-    <td><div class="schicht-name">${abgleichPunkt(ws.abgleich)} <a href="${besetzenPfad(e.id, schichten.length > 1 ? s.id : null)}">${s.name}</a></div><div class="unter">${zeitraum(s.start_zeit, s.end_zeit, s.zeit_offen)}${s.ort ? ` · ${s.ort}` : ''}</div></td>
+    <td><div class="schicht-name"><a href="${besetzenPfad(e.id, schichten.length > 1 ? s.id : null)}">${s.name}</a></div><div class="unter">${zeitraum(s.start_zeit, s.end_zeit, s.zeit_offen)}${s.ort ? ` · ${s.ort}` : ''}</div></td>
     <td>${belegung(z, s.soll_anzahl)}</td>
     <td>${pillen.length ? html`<span class="pillen">${pillen}</span>` : html`<span class="unter">–</span>`}</td>
     <td>${z.rollen.length ? html`<span class="pillen">${z.rollen.map((r) => html`<span class="pille ${r.ist >= r.soll ? 'gruen' : 'rot'}">${r.rolle} ${r.ist}/${r.soll}</span>`)}</span>` : html`<span class="unter">–</span>`}</td>
     <td class="zahl">${z.essen}</td>
     <td>${s.publiziert ? punktMarke('Publiziert', 'gruen') : punktMarke('Nicht publiziert', 'grau')}</td>
+    <td>${abgleichZelle(ws.abgleich)}</td>
     <td class="aktionen-zelle"><a class="knopf klein" href="${besetzenPfad(e.id, schichten.length > 1 ? s.id : null)}">Besetzen ›</a></td>
   </tr>`;
   })}</tbody>

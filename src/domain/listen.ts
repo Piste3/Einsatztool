@@ -3,6 +3,7 @@ import { alle, eine, type Db } from '../db/db.js';
 import type { Status } from './eingabe.js';
 import { ladeSchicht } from './schicht.js';
 import { passtZuSchicht, warnungenFuerSchichten } from './warnungen.js';
+import { clubdeskAnpassen } from './ical-abgleich.js';
 import { zahlenFuerSchichten, type SchichtZahlen } from './zaehlung.js';
 import { alterAm, isoUtc, jetztIso, lokalesDatum } from './zeit.js';
 
@@ -208,6 +209,8 @@ export interface StartEinsatz {
   schichten: StartSchicht[];
   unbestaetigt: number;
   warnungen: number;
+  /** Kommende Schichten, deren Termin in Clubdesk fehlt oder abweicht (Wunsch Yann 28.11.2026). */
+  clubdesk: string[];
 }
 
 export interface StartUebersicht {
@@ -250,7 +253,7 @@ export async function startUebersicht(db: Db): Promise<StartUebersicht> {
   let mitWarnungen = 0;
   for (const s of schichten) {
     if (!einsaetze.has(s.einsatz_id)) {
-      einsaetze.set(s.einsatz_id, { id: s.einsatz_id, name: s.einsatz_name, ort: s.einsatz_ort, schichten: [], unbestaetigt: 0, warnungen: 0 });
+      einsaetze.set(s.einsatz_id, { id: s.einsatz_id, name: s.einsatz_name, ort: s.einsatz_ort, schichten: [], unbestaetigt: 0, warnungen: 0, clubdesk: [] });
     }
     const z = zahlen.get(s.id)!;
     const w = warnungen.get(s.id)!;
@@ -262,6 +265,7 @@ export async function startUebersicht(db: Db): Promise<StartUebersicht> {
     e.unbestaetigt += z.unbestaetigt;
     e.warnungen += anzahlW;
     if (s.end_zeit > jetzt) {
+      if (clubdeskAnpassen(w.abgleich)) e.clubdesk.push(s.name);
       if (s.soll_anzahl !== null && z.teilnehmende < s.soll_anzahl) unterSoll++;
       if (anzahlW > 0) mitWarnungen++;
     }

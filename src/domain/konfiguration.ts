@@ -55,7 +55,7 @@ export const DEFINITIONEN: Definition[] = [
   { schluessel: 'MAIL_INFORMATIK', gruppe: 'Mail', titel: 'Adresse der Informatik', hilfe: 'Empfänger von «Änderung melden» auf der Personenseite. Die Informatik pflegt die Personendaten in Clubdesk.', art: 'mail', standard: '' },
   { schluessel: 'BESTAETIGUNG_STUNDE', gruppe: 'Mail', titel: 'Stunde der Bestätigungsmail', hilfe: 'Lokale Zeit, 0 bis 23.', art: 'stunde', standard: '18', pflicht: true },
 
-  { schluessel: 'CLUBDESK_ICAL_URL', gruppe: 'Clubdesk', titel: 'Adresse des iCal-Feeds', hilfe: 'Aus Clubdesk › Kalender › Abonnieren.', art: 'url', standard: '' },
+  { schluessel: 'CLUBDESK_ICAL_URL', gruppe: 'Clubdesk', titel: 'Adresse des iCal-Feeds', hilfe: 'Aus Clubdesk: Webseite › Terminblock › «Abonnieren» oder calendar.clubdesk.com › «Meine Termine abonnieren». «webcal://» durch «https://» ersetzen.', art: 'url', standard: '' },
   { schluessel: 'FORM_ALLOWED_ORIGIN', gruppe: 'Clubdesk', titel: 'Seite mit dem Anmeldeformular', hilfe: 'Nur diese Websites dürfen das Formular im iframe einbetten, z. B. https://web.kkb.ch. Mehrere mit Leerzeichen trennen. Ein Pfad zählt nicht.', art: 'urls', standard: '' },
 
   { schluessel: 'EXPORT_HOUR', gruppe: 'Tagesexport und SharePoint', titel: 'Stunde des Tagesexports', hilfe: 'Lokale Zeit, 0 bis 23.', art: 'stunde', standard: '2', pflicht: true },

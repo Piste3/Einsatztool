@@ -47,6 +47,8 @@ export interface Abhaengigkeiten {
   konfigQuelle?: Quelle;
   /** Beendet den Server mit Exit-Code 75. Das Startskript startet ihn neu. */
   neustart?: () => void;
+  /** Nur für Tests: Ersatz für fetch beim Laden des iCal-Feeds. */
+  icalFetch?: typeof fetch;
 }
 
 export const SITZUNG_DAUER_MS = 8 * 60 * 60 * 1000;

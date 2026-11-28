@@ -148,6 +148,51 @@
     });
   }, true);
 
+  // Spalte «Clubdesk»: Fenster beim Darüberfahren (Wunsch Yann 28.11.2026).
+  // Das Fenster liegt fest im Fenster des Browsers. So schneidet der Rahmen der Tabelle nichts ab.
+  var tippLage = function (t) {
+    var inhalt = t.querySelector('.tipp-inhalt');
+    if (!inhalt) return;
+    inhalt.classList.add('fest');
+    var r = t.getBoundingClientRect();
+    var breite = inhalt.offsetWidth;
+    var hoehe = inhalt.offsetHeight;
+    var links = Math.max(8, Math.min(r.right - breite, window.innerWidth - breite - 8));
+    var oben = r.bottom + 6;
+    if (oben + hoehe > window.innerHeight - 8 && r.top - hoehe - 6 > 8) oben = r.top - hoehe - 6;
+    inhalt.style.left = links + 'px';
+    inhalt.style.top = oben + 'px';
+  };
+  // Ein geschlossenes <details> zeigt seinen Inhalt nicht. Darum öffnet das Darüberfahren das Fenster.
+  // Ein Klick hält es offen (data-fest), ein zweiter Klick schliesst es.
+  document.addEventListener('mouseover', function (ev) {
+    var t = ev.target.closest && ev.target.closest('details.tipp');
+    if (!t || t.open) return;
+    t.classList.add('schwebt');
+    t.open = true;
+  });
+  document.addEventListener('mouseout', function (ev) {
+    var t = ev.target.closest && ev.target.closest('details.tipp');
+    if (!t || (ev.relatedTarget && t.contains(ev.relatedTarget))) return;
+    t.classList.remove('schwebt');
+    if (!t.hasAttribute('data-fest')) t.open = false;
+  });
+  document.addEventListener('click', function (ev) {
+    var s = ev.target.closest && ev.target.closest('details.tipp > summary');
+    if (!s) return;
+    ev.preventDefault();
+    var t = s.parentNode;
+    if (t.hasAttribute('data-fest')) { t.removeAttribute('data-fest'); t.open = false; t.classList.remove('schwebt'); }
+    else { t.setAttribute('data-fest', ''); t.open = true; }
+  });
+  document.addEventListener('toggle', function (ev) {
+    var d = ev.target;
+    if (d.matches && d.matches('details.tipp') && d.open) tippLage(d);
+  }, true);
+  window.addEventListener('scroll', function () {
+    document.querySelectorAll('details.tipp[open]').forEach(function (t) { t.classList.remove('schwebt'); t.removeAttribute('data-fest'); t.open = false; });
+  }, true);
+
   // Meldungen («Gespeichert»): kleine Toasts unten rechts. Sie verschieben das Layout nicht.
   // ok verschwindet nach 3 s, ein Hinweis nach 6 s. Ein Fehler bleibt, bis man ihn schliesst.
   // Fährt die Maus über einen Toast, wartet er. Ein Toast mit «Rückgängig» bleibt 10 s.

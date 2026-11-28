@@ -1,0 +1,81 @@
+// T57: Knopf «Feed jetzt laden» in Admin › Einstellungen › Clubdesk (Wunsch Yann 28.11.2026).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { leseEnvDatei } from '../src/config.js';
+import { feedStand, leereFeed } from '../src/domain/ical-abgleich.js';
+import { erstelleQuelle } from '../src/domain/konfiguration.js';
+import { feedAdresse } from '../src/jobs/ical-cache.js';
+import { einsatz, inTagen, neueDatenbank } from './hilfe.js';
+import { anmelden, starteApp } from './web-hilfe.js';
+
+const ICS = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:1@clubdesk', 'DTSTART:20270215T120000Z', 'DTEND:20270215T200000Z',
+  'SUMMARY:Montag', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+
+test('T57a webcal:// wird https://', () => {
+  assert.equal(feedAdresse(' webcal://calendar.clubdesk.com/a/basic.ics'), 'https://calendar.clubdesk.com/a/basic.ics');
+  assert.equal(feedAdresse('https://x.ch/a.ics'), 'https://x.ch/a.ics');
+});
+
+test('T57b Feed jetzt laden: Anzahl oder Fehler, nur Admin', async () => {
+  leereFeed();
+  const t = await neueDatenbank();
+  const ordner = mkdtempSync(join(tmpdir(), 'ep-ical-'));
+  const pfad = join(ordner, 'einsatzplaner.env');
+  writeFileSync(pfad, 'CLUBDESK_ICAL_URL=https://calendar.clubdesk.com/test/basic.ics\n');
+  const konfigQuelle = erstelleQuelle(pfad, leseEnvDatei(readFileSync(pfad, 'utf8')), new Set());
+  const abrufe: string[] = [];
+  let antwort = new Response(ICS, { status: 200 });
+  const icalFetch = (async (url: string | URL | Request) => {
+    abrufe.push(String(url));
+    return antwort;
+  }) as typeof fetch;
+  const app = await starteApp(t.db, {}, { konfigQuelle, icalFetch });
+  try {
+    const admin = await anmelden(t.db, 'admin');
+    const aufgebot = await anmelden(t.db, 'aufgebot');
+    const laden = (b: { cookie: string; csrf: string }) => fetch(`${app.url}/admin/konfiguration/ical-laden`, {
+      method: 'POST', redirect: 'manual',
+      headers: { cookie: b.cookie, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ _csrf: b.csrf }),
+    });
+    const seite = async () => (await fetch(`${app.url}/admin/einstellungen/clubdesk`, { headers: { cookie: admin.cookie } })).text();
+
+    assert.match(await seite(), /Feed jetzt laden/);
+    assert.match(await seite(), /noch nicht geladen/);
+    assert.equal((await laden(aufgebot)).status, 403);
+    assert.equal(abrufe.length, 0);
+
+    const r = await laden(admin);
+    assert.equal(r.status, 303);
+    assert.deepEqual(abrufe, ['https://calendar.clubdesk.com/test/basic.ics']);
+    assert.equal(feedStand().termine?.length, 1);
+    assert.match(await seite(), /Zuletzt geladen .*: 1 Termine/);
+
+    // Fehler: Der alte Stand bleibt, die Seite zeigt den Fehler.
+    antwort = new Response('nein', { status: 404 });
+    await laden(admin);
+    assert.equal(feedStand().termine?.length, 1);
+    assert.match(await seite(), /Letzter Versuch fehlgeschlagen: HTTP 404/);
+
+    // Spalte «Clubdesk» mit Fenster und «Zu tun» im Einsatz und im Cockpit.
+    const { einsatzId } = await einsatz(t.db, 'Stadtlauf', inTagen(5, 8), inTagen(5, 12));
+    const hole = async (p: string) => (await fetch(`${app.url}${p}`, { headers: { cookie: admin.cookie } })).text();
+    const uebersicht = await hole(`/einsaetze/${einsatzId}`);
+    assert.match(uebersicht, /<th>Clubdesk<\/th>/);
+    assert.match(uebersicht, /<details class="tipp">[\s\S]*?>Fehlt<\/summary>[\s\S]*?Gesucht[\s\S]*?Stadtlauf/);
+    assert.match(uebersicht, /Clubdesk-Termin anpassen\./);
+    assert.match(await hole('/'), /Stadtlauf: Clubdesk-Termin anpassen/);
+    // Ohne Feed: grau, kein Punkt in «Zu tun».
+    leereFeed();
+    const ohne = await hole(`/einsaetze/${einsatzId}`);
+    assert.match(ohne, /Der Feed von Clubdesk ist nicht geladen/);
+    assert.doesNotMatch(ohne, /Clubdesk-Termin anpassen/);
+  } finally {
+    await app.stopp();
+    await t.ende();
+    leereFeed();
+  }
+});

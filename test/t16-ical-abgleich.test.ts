@@ -23,3 +23,22 @@ test('T16 Feed aus iCal-Text lesen', () => {
   const termine = leseFeed(text);
   assert.deepEqual(termine, [{ titel: 'Herbstmesse 2026', start: '2026-10-24T07:00:00Z', ende: '2026-10-24T15:00:00Z' }]);
 });
+
+test('T16 Titel «Einsatz» genügt, Termin über mehrere Tage, anderer Titel zur gleichen Zeit', () => {
+  const feed: FeedTermin[] = [
+    { titel: 'Basler Fasnacht', start: '2027-02-15T12:00:00Z', ende: '2027-02-17T20:00:00Z' },
+    { titel: 'Tattoo Parking', start: '2027-08-17T15:00:00Z', ende: '2027-08-17T20:00:00Z' },
+  ];
+  // Der Termin «Basler Fasnacht» umfasst die Schicht am Dienstag.
+  const r = gleicheAb(['Basler Fasnacht – Dienstag', 'Basler Fasnacht'], '2027-02-16T12:00:00Z', '2027-02-16T20:00:00Z', feed);
+  assert.equal(r.status, 'ok');
+  // Der Hauptname allein darf keinen längeren Termin umfassen.
+  assert.equal(gleicheAb('Basler Fasnacht', '2027-02-16T12:00:00Z', '2027-02-16T20:00:00Z', feed).status, 'zeit_abweicht');
+  const t = gleicheAb(['Basel Tattoo Parking'], '2027-08-17T15:00:00Z', '2027-08-17T20:00:00Z', feed);
+  assert.equal(t.status, 'titel_abweicht');
+  assert.equal(t.termin?.titel, 'Tattoo Parking');
+  const f = gleicheAb(['slowUp'], '2027-08-17T08:00:00Z', '2027-08-17T10:00:00Z', feed);
+  assert.equal(f.status, 'fehlt');
+  assert.deepEqual(f.amTag?.map((x) => x.titel), ['Tattoo Parking']);
+  assert.equal(gleicheAb('x', '2027-08-17T08:00:00Z', '2027-08-17T10:00:00Z', null).grund, 'kein_feed');
+});
