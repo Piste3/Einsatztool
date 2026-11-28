@@ -72,11 +72,15 @@ test('T38b Standardvorlage füllt die Angaben der Schicht aus, gespeicherte Vorl
     // Das ICS übernimmt Titel und Text der Vorlage.
     const ics = erzeugeIcs(await ladeSchicht(t.db, s.schichtId), undefined, eigen).replace(/\r\n /g, '');
     assert.match(ics, /SUMMARY:Basler Stadtlauf: /);
-    assert.match(ics, /DESCRIPTION:Antreten \d\d:\d\d Marktplatz\\nLeitung: Wm Yann Wunderle/);
-    // HTML-Beschreibung mit Arial 10 pt und Tabelle (X-ALT-DESC), der reine Text bleibt in DESCRIPTION.
+    assert.match(ics, /DESCRIPTION:<div style="[^"]*"><p style="[^"]*">Antreten \d\d:\d\d Marktplatz<br>Leitung: Wm Yann Wunderle/);
+    // Ohne HTML (nur Text) bleibt DESCRIPTION reiner Text.
+    const nurText = erzeugeIcs(await ladeSchicht(t.db, s.schichtId), undefined, { titel: eigen.titel, text: eigen.text }).replace(/\r\n /g, '');
+    assert.match(nurText, /DESCRIPTION:Antreten \d\d:\d\d Marktplatz\\nLeitung: Wm Yann Wunderle/);
+    assert.doesNotMatch(nurText, /X-ALT-DESC/);
+    // DESCRIPTION und X-ALT-DESC tragen das HTML mit Arial 10 pt und Tabelle (Clubdesk liest nur DESCRIPTION).
     const icsStd = erzeugeIcs(await ladeSchicht(t.db, s.schichtId), undefined, std).replace(/\r\n /g, '');
-    assert.match(icsStd, /\r\nX-ALT-DESC;FMTTYPE=text\/html:<!DOCTYPE html><html><body style="font-family:Arial\\,Helvetica\\,sans-serif\\;font-size:10pt">.*<table class="cd-tabelle".*<\/body><\/html>\r\n/);
-    assert.match(icsStd, /\r\nDESCRIPTION:Anmerkung: /);
+    assert.match(icsStd, /\r\nX-ALT-DESC;FMTTYPE=text\/html:<!DOCTYPE html><html><body><div style="font-family:Arial\\,Helvetica\\,sans-serif\\;font-size:10pt">.*<table class="cd-tabelle".*<\/body><\/html>\r\n/);
+    assert.match(icsStd, /\r\nDESCRIPTION:<div style="font-family:Arial\\,Helvetica\\,sans-serif\\;font-size:10pt"><p style="[^"]*"><strong>Anmerkung<\/strong>.*<table class="cd-tabelle".*<td style="border:1px solid #000[^"]*width:135px"><strong>Antreten<\/strong>.*<\/div>\r\n/);
 
     // Zeit offen: kein Beginn, «Zeit offen» im Zeittext.
     await schreibe(t.db, 'UPDATE schicht SET zeit_offen = 1 WHERE id = ?', [s.schichtId]);
